@@ -74,7 +74,7 @@ export type UpdateProjectInput = z.infer<typeof updateProjectSchema>;
 
 export const listProjectsQuerySchema = z.object({
   limit,
-  cursor: z.string().max(200).optional(),
+  cursor: uuid.optional(),
   status: z.enum(PROJECT_STATUSES).optional(),
 });
 export type ListProjectsQuery = z.infer<typeof listProjectsQuerySchema>;
@@ -114,7 +114,7 @@ const sortField = z.enum(TASK_SORTS.flatMap((s) => [s, `-${s}`]) as [string, ...
 
 export const listTasksQuerySchema = z.object({
   limit,
-  cursor: z.string().max(200).optional(),
+  cursor: uuid.optional(),
   status: z.enum(TASK_STATUSES).optional(),
   priority: z.enum(TASK_PRIORITIES).optional(),
   projectId: uuid.optional(),

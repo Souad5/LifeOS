@@ -35,10 +35,12 @@
 ### Task 1: Shared contracts
 
 **Files:**
+
 - Create: `packages/shared/src/planning.ts`; modify `packages/shared/src/index.ts` (export it)
 - Test: `apps/api/test/planning-schemas.test.ts`
 
 **Interfaces:**
+
 - Produces (all Zod schemas + inferred types): `TASK_STATUSES`, `TASK_PRIORITIES`, `PROJECT_STATUSES`; `recurrenceRuleSchema` (`RecurrenceRule`); `createCategorySchema`/`updateCategorySchema`; `createProjectSchema`/`updateProjectSchema`; `createTaskSchema` (optional `recurrence: { rule, timezone?, localTime }`), `updateTaskSchema` (partial), `taskScopeSchema = z.enum(["this","future","series"])`, `listTasksQuerySchema`, `listProjectsQuerySchema`; response types `TaskDto`, `ProjectDto`, `CategoryDto` (ids as strings, instants as ISO strings, `overdue: boolean` on `TaskDto`).
 
 - [ ] **Step 1: Write failing tests** in `planning-schemas.test.ts`: `"trims titles and rejects whitespace-only"`, `"rejects scheduledEndAt <= scheduledStartAt"`, `"accepts weekdays rule [1,3,5] with until"`, `"rejects rule with both until and count"`, `"rejects every_n_days n=0 and monthly_day 32"`, `"rejects unknown rule kind"`, `"clamps list limit: 101 is rejected, default 50"`.
@@ -50,11 +52,13 @@
 ### Task 2: Database schema + migration
 
 **Files:**
+
 - Modify: `apps/api/prisma/schema.prisma`, `apps/api/test/helpers.ts` (`resetDb` truncates new tables first)
 - Create: migration `apps/api/prisma/migrations/<ts>_planning_tasks/` (via `pnpm db:migrate --name planning_tasks`)
 - Test: `apps/api/test/planning-db.test.ts`
 
 **Interfaces:**
+
 - Produces Prisma models `Category`, `Project`, `TaskSeries`, `Task` (+ enums `TaskStatus`, `TaskPriority`, `ProjectStatus`) mapped to tables `categories`, `projects`, `task_series`, `tasks`, with columns exactly as in the spec "Data" section. `Task.seriesId`+`occurrenceDate` unique (`@@unique([seriesId, occurrenceDate])`); raw SQL in the migration adds CHECKs: `scheduled_end_at > scheduled_start_at` when both set, `(status = 'COMPLETED') = (completed_at IS NOT NULL)`, and unique index on `categories(user_id, lower(name))`.
 
 - [ ] **Step 1: Write failing tests**: `"rejects completed task without completed_at"`, `"rejects duplicate (series_id, occurrence_date)"`, `"rejects case-insensitive duplicate category name per user"`, `"allows same category name for different users"`.
@@ -66,11 +70,13 @@
 ### Task 3: Categories and projects API
 
 **Files:**
+
 - Create: `apps/api/src/modules/categories/{routes,service}.ts`, `apps/api/src/modules/projects/{routes,service}.ts`
 - Modify: `apps/api/src/app.ts` (mount `/categories`, `/projects`)
 - Test: `apps/api/test/categories.test.ts`, `apps/api/test/projects.test.ts`
 
 **Interfaces:**
+
 - Consumes: Task 1 schemas, `runIdempotent`, `parseWith`, `asyncHandler`, `ok`, `notFound`, `requireAuth`.
 - Produces service functions `createProject(db, userId, input): Promise<ProjectDto>`, `getProject(db, userId, id)`, `listProjects(db, userId, query)` (cursor-paged), `updateProject`, `softDeleteProject`, `restoreProject`; same shape for categories (hard delete allowed only when unused → else `CONFLICT`). Routes: `GET|POST /projects`, `GET|PATCH|DELETE /projects/:id`, `POST /projects/:id/restore`; `GET|POST /categories`, `PATCH|DELETE /categories/:id`.
 
@@ -83,10 +89,12 @@
 ### Task 4: Recurrence expansion (pure)
 
 **Files:**
+
 - Create: `apps/api/src/modules/tasks/recurrence.ts`; add deps `date-fns@^4`, `@date-fns/tz` to `apps/api/package.json`
 - Test: `apps/api/test/recurrence.test.ts`
 
 **Interfaces:**
+
 - Produces `expandOccurrences(opts: { rule: RecurrenceRule; startDate: string /*YYYY-MM-DD*/; fromDate: string; throughDate: string; alreadyGenerated?: number }): string[]` (ISO dates, ascending, honours `until`/`count` counting from `startDate`), and `occurrenceInstant(date: string, localTime: string, timezone: string): Date` (UTC instant of that wall time).
 
 - [ ] **Step 1: Write failing tests**: `"daily yields every day inclusive"`, `"every_n_days anchors on startDate"`, `"weekdays [1,3,5] only Mon/Wed/Fri"`, `"monthly_day 31 clamps to Feb 28/29 and 30-day months"`, `"until is inclusive, count stops generation across calls"`, `"occurrenceInstant 09:00 Asia/Dhaka = 03:00Z"`, `"occurrenceInstant 09:00 Europe/London is 09:00Z before and 08:00Z after the March change"`, `"nonexistent local time (spring-forward gap) resolves to the next valid instant"`, `"empty when fromDate > throughDate"`.
@@ -98,11 +106,13 @@
 ### Task 5: Tasks API (non-recurring)
 
 **Files:**
+
 - Create: `apps/api/src/modules/tasks/{routes,service}.ts`
 - Modify: `apps/api/src/app.ts` (mount `/tasks`)
 - Test: `apps/api/test/tasks.test.ts`
 
 **Interfaces:**
+
 - Consumes: Task 1–3.
 - Produces `createTask(db, userId, input)`, `getTask`, `listTasks(db, userId, query): Promise<{items: TaskDto[]; nextCursor: string|null}>`, `updateTask(db, userId, id, input)`, `completeTask`, `reopenTask`, `cancelTask`, `softDeleteTask`, `restoreTask`, plus `toTaskDto(row, now): TaskDto` (computes `overdue`). Routes: `GET|POST /tasks`, `GET|PATCH|DELETE /tasks/:id`, `POST /tasks/:id/{complete|reopen|cancel|restore}`. List filters: `status`, `priority`, `projectId`, `categoryId`, `dueFrom`, `dueTo`, `overdue=true`, `q` (title/description ILIKE), `sort` ∈ `dueAt|priority|createdAt|title` with `-` prefix for desc, tie-break `id`.
 
@@ -115,11 +125,13 @@
 ### Task 6: Recurring series, generation and edit scopes
 
 **Files:**
+
 - Create: `apps/api/src/modules/tasks/series.ts`
 - Modify: `apps/api/src/modules/tasks/{service,routes}.ts` (accept `recurrence` on create; `?scope=` on PATCH and DELETE; call `ensureHorizon` in `listTasks`)
 - Test: `apps/api/test/task-series.test.ts`
 
 **Interfaces:**
+
 - Consumes: Task 4 (`expandOccurrences`, `occurrenceInstant`), Task 5 service.
 - Produces `ensureHorizon(db: Db, userId: string, seriesId: string, today: string): Promise<number /*rows inserted*/>` (inserts `ON CONFLICT (series_id, occurrence_date) DO NOTHING`, advances `generated_through`, window 60 days), `editWithScope(db, userId, taskId, scope, patch)`, `deleteWithScope(db, userId, taskId, scope)`. `GET /tasks` calls `ensureHorizon` for the caller's active series before querying.
 
@@ -132,11 +144,13 @@
 ### Task 7: Web — data layer, Projects and Tasks pages
 
 **Files:**
+
 - Create: `apps/web/src/features/planning/{planning-api.ts,projects-page.tsx,tasks-page.tsx,task-form.tsx,recurrence-fields.tsx,confirm-dialog.tsx}`
 - Modify: `apps/web/src/App.tsx` (routes `/projects`, `/tasks`), `apps/web/src/components/shared/nav.ts` (Plan group: Tasks, Projects)
 - Test: `apps/web/src/features/planning/planning.test.tsx`
 
 **Interfaces:**
+
 - Consumes: `api()` from `lib/api.ts`, shared Zod schemas, UI kit (`Button`, `Field`/`Input`/`Select`, `Alert`, `Card`, `PageHeader`, `EmptyState`, `ErrorState`, `Skeleton`).
 - Produces typed functions in `planning-api.ts`: `listTasks(params)`, `createTask(input, idempotencyKey)`, `updateTask(id, patch, scope?)`, `transitionTask(id, "complete"|"reopen"|"cancel")`, `deleteTask(id, scope?)`, `restoreTask(id)`, and equivalents for projects/categories. Components: `TasksPage` (filter bar, list, quick-add, overdue shown as text+icon "Overdue", skeleton/empty/error states), `TaskForm` (validates with `createTaskSchema`, keeps input on failure, shows scope prompt when `seriesId` set), `ConfirmDialog` (focus trapped, Esc closes, returns focus).
 

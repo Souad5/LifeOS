@@ -152,6 +152,12 @@ describe("validation", () => {
     expect(res.body.error.fields.title).toBeTruthy();
   });
 
+  it("malformed cursor is 400, not 500 (tasks and projects)", async () => {
+    const u = await makeUser();
+    expect((await as(app, u).get("/api/v1/tasks?cursor=abc")).status).toBe(400);
+    expect((await as(app, u).get("/api/v1/projects?cursor=abc")).status).toBe(400);
+  });
+
   it("limit above 100 is 400", async () => {
     const u = await makeUser();
     expect((await as(app, u).get("/api/v1/tasks?limit=100000")).status).toBe(400);

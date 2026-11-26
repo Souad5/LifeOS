@@ -168,11 +168,38 @@ describe("navbar and sidebar", () => {
     expect(within(side).getByRole("link", { name: "Projects" })).toHaveAttribute("aria-current", "page");
   });
 
+  it("sidebar has a brand header, grouped sections, and a user card", async () => {
+    mockApi(authed);
+    renderAt("/tasks");
+    const side = (await screen.findByRole("navigation", { name: "Main" })).closest(
+      '[data-slot="sidebar"]',
+    ) as HTMLElement;
+    expect(within(side).getByText("LifeOS")).toBeInTheDocument();
+    expect(within(side).getByText("Plan")).toBeInTheDocument();
+    expect(within(side).getByText("Preferences")).toBeInTheDocument();
+    expect(within(side).getByText("me@example.test")).toBeInTheDocument();
+  });
+
+  it("sidebar collapses to icons with the toggle and expands again; links stay reachable by name", async () => {
+    mockApi(authed);
+    renderAt("/tasks");
+    const toggle = (await screen.findAllByRole("button", { name: "Toggle Sidebar" }))[0]!; // header trigger (the rail is a second, mouse-only handle)
+    const root = () => document.querySelector('[data-slot="sidebar"]') as HTMLElement;
+    expect(root()).toHaveAttribute("data-state", "expanded");
+    await userEvent.click(toggle);
+    expect(root()).toHaveAttribute("data-state", "collapsed");
+    expect(
+      within(screen.getByRole("navigation", { name: "Main" })).getByRole("link", { name: "Projects" }),
+    ).toBeInTheDocument();
+    await userEvent.click(toggle);
+    expect(root()).toHaveAttribute("data-state", "expanded");
+  });
+
   it("user menu shows the account, links to Settings, and signs out", async () => {
     mockApi(authed);
     renderAt("/tasks");
     await userEvent.click(await screen.findByRole("button", { name: "Account menu" }));
-    expect(await screen.findByText("me@example.test")).toBeInTheDocument();
+    expect(within(await screen.findByRole("menu")).getByText("me@example.test")).toBeInTheDocument();
     expect(screen.getByRole("menuitem", { name: "Settings" })).toBeInTheDocument();
     await userEvent.click(screen.getByRole("menuitem", { name: "Sign out" }));
     await waitFor(() =>

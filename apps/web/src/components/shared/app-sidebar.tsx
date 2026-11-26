@@ -1,0 +1,139 @@
+import { ChevronsUpDown, LogOut, Settings as SettingsIcon } from "lucide-react";
+import { Link, NavLink, useLocation } from "react-router-dom";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import {
+  Sidebar,
+  SidebarContent,
+  SidebarFooter,
+  SidebarGroup,
+  SidebarGroupContent,
+  SidebarGroupLabel,
+  SidebarHeader,
+  SidebarMenu,
+  SidebarMenuButton,
+  SidebarMenuItem,
+  SidebarRail,
+  useSidebar,
+} from "@/components/ui/sidebar";
+import { useAuth } from "@/features/auth/auth-context";
+import { NAV_GROUPS } from "./nav";
+
+function Brand() {
+  return (
+    <SidebarMenu>
+      <SidebarMenuItem>
+        <SidebarMenuButton size="lg" asChild tooltip="LifeOS">
+          <Link to="/tasks">
+            <span className="flex aspect-square size-8 items-center justify-center rounded-lg bg-sidebar-primary text-sm font-semibold text-sidebar-primary-foreground">
+              L
+            </span>
+            <span className="grid flex-1 text-left leading-tight">
+              <span className="truncate text-sm font-semibold">LifeOS</span>
+              <span className="truncate text-xs text-muted-foreground">Personal workspace</span>
+            </span>
+          </Link>
+        </SidebarMenuButton>
+      </SidebarMenuItem>
+    </SidebarMenu>
+  );
+}
+
+function UserCard() {
+  const { user, logout, loggingOut } = useAuth();
+  const { isMobile } = useSidebar();
+  const name = user?.displayName ?? user?.email ?? "Account";
+  return (
+    <SidebarMenu>
+      <SidebarMenuItem>
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
+            <SidebarMenuButton
+              size="lg"
+              aria-label="Account menu"
+              className="data-[state=open]:bg-sidebar-accent"
+            >
+              <span className="flex aspect-square size-8 items-center justify-center rounded-lg bg-primary text-sm font-medium text-primary-foreground">
+                {name.trim().charAt(0).toUpperCase() || "?"}
+              </span>
+              <span className="grid flex-1 text-left leading-tight">
+                <span className="truncate text-sm font-medium">{user?.displayName ?? "Signed in"}</span>
+                <span className="truncate text-xs text-muted-foreground">{user?.email}</span>
+              </span>
+              <ChevronsUpDown className="ml-auto size-4" aria-hidden />
+            </SidebarMenuButton>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent
+            side={isMobile ? "bottom" : "right"}
+            align="end"
+            sideOffset={8}
+            className="w-(--radix-dropdown-menu-trigger-width) min-w-56"
+          >
+            <DropdownMenuLabel className="font-normal">
+              <p className="truncate text-sm font-medium">{user?.displayName ?? "Signed in"}</p>
+              <p className="truncate text-xs text-muted-foreground">{user?.email}</p>
+            </DropdownMenuLabel>
+            <DropdownMenuSeparator />
+            <DropdownMenuItem asChild>
+              <Link to="/settings">
+                <SettingsIcon aria-hidden /> Settings
+              </Link>
+            </DropdownMenuItem>
+            <DropdownMenuItem disabled={loggingOut} onSelect={logout}>
+              <LogOut aria-hidden /> Sign out
+            </DropdownMenuItem>
+          </DropdownMenuContent>
+        </DropdownMenu>
+      </SidebarMenuItem>
+    </SidebarMenu>
+  );
+}
+
+export function AppSidebar() {
+  const { pathname } = useLocation();
+  const { isMobile, setOpenMobile } = useSidebar();
+  return (
+    <Sidebar collapsible="icon">
+      <SidebarHeader>
+        <Brand />
+      </SidebarHeader>
+      <SidebarContent>
+        <nav aria-label="Main" className="flex flex-col gap-2">
+          {NAV_GROUPS.map((g) => (
+            <SidebarGroup key={g.label}>
+              <SidebarGroupLabel>{g.label}</SidebarGroupLabel>
+              <SidebarGroupContent>
+                <SidebarMenu>
+                  {g.items.map(({ to, label, icon: Icon }) => (
+                    <SidebarMenuItem key={to}>
+                      <SidebarMenuButton
+                        asChild
+                        tooltip={label}
+                        isActive={pathname === to || pathname.startsWith(`${to}/`)}
+                      >
+                        <NavLink to={to} onClick={() => isMobile && setOpenMobile(false)}>
+                          <Icon aria-hidden />
+                          <span>{label}</span>
+                        </NavLink>
+                      </SidebarMenuButton>
+                    </SidebarMenuItem>
+                  ))}
+                </SidebarMenu>
+              </SidebarGroupContent>
+            </SidebarGroup>
+          ))}
+        </nav>
+      </SidebarContent>
+      <SidebarFooter>
+        <UserCard />
+      </SidebarFooter>
+      <SidebarRail />
+    </Sidebar>
+  );
+}

@@ -5,7 +5,6 @@ import type { ReactNode } from "react";
 import { Link } from "react-router-dom";
 import { ErrorState, PageHeader } from "@/components/shared/page";
 import { Badge } from "@/components/ui/badge";
-import { Card, CardAction, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useAuthOptional } from "@/features/auth/auth-context";
 import { getCalendar } from "@/features/calendar/calendar-api";
@@ -38,32 +37,28 @@ function Widget({
   children: ReactNode;
 }) {
   return (
-    <Card role="region" aria-label={title}>
-      <CardHeader>
-        <CardTitle className="text-base">{title}</CardTitle>
-        <CardAction>
-          <Link
-            to={to}
-            className="inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground"
-          >
-            {linkLabel} <ArrowRight className="size-3.5" aria-hidden />
-          </Link>
-        </CardAction>
-      </CardHeader>
-      <CardContent>
-        {state.isPending && (
-          <div className="space-y-2" aria-busy="true">
-            <Skeleton className="h-6" />
-            <Skeleton className="h-6" />
-          </div>
-        )}
-        {state.isError && <ErrorState error={state.error} onRetry={() => void state.refetch()} />}
-        {!state.isPending && !state.isError && empty.when && (
-          <p className="py-4 text-center text-sm text-muted-foreground">{empty.title}</p>
-        )}
-        {!state.isPending && !state.isError && !empty.when && children}
-      </CardContent>
-    </Card>
+    <section aria-label={title} className="py-5 first:pt-0 last:pb-0">
+      <div className="mb-2.5 flex items-baseline justify-between gap-3">
+        <h2 className="text-sm font-semibold">{title}</h2>
+        <Link
+          to={to}
+          className="inline-flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground"
+        >
+          {linkLabel} <ArrowRight className="size-3" aria-hidden />
+        </Link>
+      </div>
+      {state.isPending && (
+        <div className="space-y-2" aria-busy="true">
+          <Skeleton className="h-5" />
+          <Skeleton className="h-5" />
+        </div>
+      )}
+      {state.isError && <ErrorState error={state.error} onRetry={() => void state.refetch()} />}
+      {!state.isPending && !state.isError && empty.when && (
+        <p className="text-sm text-muted-foreground">{empty.title}</p>
+      )}
+      {!state.isPending && !state.isError && !empty.when && children}
+    </section>
   );
 }
 
@@ -113,143 +108,147 @@ export function DashboardPage() {
   return (
     <>
       <PageHeader title={name ? `Hello, ${name}` : "Dashboard"} description={dateLabel} />
-      <div className="grid gap-4 lg:grid-cols-2">
-        <Widget
-          title="Today's tasks"
-          to="/tasks"
-          linkLabel="All tasks"
-          state={todayQ}
-          empty={{ when: today.length === 0, title: "Nothing due today" }}
-        >
-          <p className="mb-3 text-sm text-muted-foreground">
-            {doneToday} of {today.length} done
-          </p>
-          <ul className="space-y-2">
-            {today.map((t) => (
-              <li key={t.id} className="flex items-center justify-between gap-2 text-sm">
-                <span
-                  className={t.status === "completed" ? "text-muted-foreground line-through" : "font-medium"}
-                >
-                  {t.title}
-                </span>
-                {t.dueAt && (
-                  <span className="shrink-0 text-xs text-muted-foreground">{time(t.dueAt, tz)}</span>
-                )}
-              </li>
-            ))}
-          </ul>
-        </Widget>
-
-        <Widget
-          title="Overdue"
-          to="/tasks"
-          linkLabel="Review"
-          state={overdueQ}
-          empty={{ when: (overdueQ.data?.items.length ?? 0) === 0, title: "Nothing overdue" }}
-        >
-          <ul className="space-y-2">
-            {overdueQ.data?.items.map((t) => (
-              <li key={t.id} className="flex items-center justify-between gap-2 text-sm">
-                <span className="font-medium">{t.title}</span>
-                <Badge variant="outline" className="shrink-0 gap-1 text-destructive">
-                  <AlertTriangle className="size-3" aria-hidden /> Overdue
-                </Badge>
-              </li>
-            ))}
-          </ul>
-        </Widget>
-
-        <Widget
-          title="Upcoming events"
-          to="/calendar"
-          linkLabel="Calendar"
-          state={eventsQ}
-          empty={{ when: upcoming.length === 0, title: "No events in the next 7 days" }}
-        >
-          <ul className="space-y-2">
-            {upcoming.slice(0, 6).map(({ e, d }) => (
-              <li key={`${e.id}-${d}`} className="flex items-start justify-between gap-2 text-sm">
-                <span className="min-w-0">
-                  <span className="font-medium">{e.title}</span>
-                  {e.location && (
-                    <span className="block truncate text-xs text-muted-foreground">{e.location}</span>
-                  )}
-                </span>
-                <span className="shrink-0 text-right text-xs text-muted-foreground">
-                  {shortDate(d)}
-                  <br />
-                  {e.allDay ? "All day" : fmtTime(e.startsAt!, tz, true)}
-                </span>
-              </li>
-            ))}
-          </ul>
-        </Widget>
-
-        <Widget
-          title="Money this month"
-          to="/finance"
-          linkLabel="Finance"
-          state={moneyQ}
-          empty={{
-            when: (moneyQ.data?.transactionCount ?? 0) === 0,
-            title: "No transactions recorded this month",
-          }}
-        >
-          {moneyQ.data && moneyQ.data.transactionCount > 0 && (
-            <dl className="grid grid-cols-3 gap-2 text-sm">
-              {[
-                ["Income", moneyQ.data.incomeMinor],
-                ["Expenses", moneyQ.data.expensesMinor],
-                ["Net", moneyQ.data.netCashFlowMinor],
-              ].map(([label, v]) => (
-                <div key={label as string}>
-                  <dt className="text-xs text-muted-foreground">{label}</dt>
-                  <dd className="font-semibold">{formatMoney(v as number)}</dd>
-                </div>
+      <div className="grid gap-x-12 gap-y-8 lg:grid-cols-[minmax(0,1fr)_20rem]">
+        <div className="divide-y">
+          <Widget
+            title="Overdue"
+            to="/tasks"
+            linkLabel="Review"
+            state={overdueQ}
+            empty={{ when: (overdueQ.data?.items.length ?? 0) === 0, title: "Nothing overdue" }}
+          >
+            <ul className="space-y-2">
+              {overdueQ.data?.items.map((t) => (
+                <li key={t.id} className="flex items-center justify-between gap-2 text-sm">
+                  <span className="font-medium">{t.title}</span>
+                  <Badge variant="outline" className="shrink-0 gap-1 text-destructive">
+                    <AlertTriangle className="size-3" aria-hidden /> Overdue
+                  </Badge>
+                </li>
               ))}
-            </dl>
-          )}
-          {moneyQ.data && moneyQ.data.budgets.some((b) => b.state === "over") && (
-            <p className="mt-3 text-sm font-medium text-destructive">
-              {moneyQ.data.budgets.filter((b) => b.state === "over").length} budget over limit
+            </ul>
+          </Widget>
+          <Widget
+            title="Today's tasks"
+            to="/tasks"
+            linkLabel="All tasks"
+            state={todayQ}
+            empty={{ when: today.length === 0, title: "Nothing due today" }}
+          >
+            <p className="mb-3 text-sm text-muted-foreground">
+              {doneToday} of {today.length} done
             </p>
-          )}
-          {moneyQ.data && moneyQ.data.budgets.some((b) => b.state === "warning") && (
-            <p className="mt-1 text-sm font-medium text-warning">
-              {moneyQ.data.budgets.filter((b) => b.state === "warning").length} budget near limit
-            </p>
-          )}
-        </Widget>
-
-        <Widget
-          title="Habits today"
-          to="/habits"
-          linkLabel="Check in"
-          state={habitsQ}
-          empty={{ when: scheduled.length === 0, title: "No habits scheduled today" }}
-        >
-          <p className="mb-3 text-sm text-muted-foreground">
-            {habitsDone} of {scheduled.length} done
-          </p>
-          <ul className="space-y-2">
-            {scheduled.map((h) => (
-              <li key={h.id} className="flex items-center justify-between gap-2 text-sm">
-                <span
-                  className={
-                    h.todayLog?.status === "completed" ? "text-muted-foreground line-through" : "font-medium"
-                  }
-                >
-                  {h.title}
-                </span>
-                {h.stats.currentStreak > 0 && (
-                  <span className="shrink-0 text-xs text-muted-foreground">
-                    {h.stats.currentStreak}-day streak
+            <ul className="space-y-2">
+              {today.map((t) => (
+                <li key={t.id} className="flex items-center justify-between gap-2 text-sm">
+                  <span
+                    className={
+                      t.status === "completed" ? "text-muted-foreground line-through" : "font-medium"
+                    }
+                  >
+                    {t.title}
                   </span>
-                )}
-              </li>
-            ))}
-          </ul>
-        </Widget>
+                  {t.dueAt && (
+                    <span className="shrink-0 text-xs text-muted-foreground">{time(t.dueAt, tz)}</span>
+                  )}
+                </li>
+              ))}
+            </ul>
+          </Widget>
+          <Widget
+            title="Habits today"
+            to="/habits"
+            linkLabel="Check in"
+            state={habitsQ}
+            empty={{ when: scheduled.length === 0, title: "No habits scheduled today" }}
+          >
+            <p className="mb-3 text-sm text-muted-foreground">
+              {habitsDone} of {scheduled.length} done
+            </p>
+            <ul className="space-y-2">
+              {scheduled.map((h) => (
+                <li key={h.id} className="flex items-center justify-between gap-2 text-sm">
+                  <span
+                    className={
+                      h.todayLog?.status === "completed"
+                        ? "text-muted-foreground line-through"
+                        : "font-medium"
+                    }
+                  >
+                    {h.title}
+                  </span>
+                  {h.stats.currentStreak > 0 && (
+                    <span className="shrink-0 text-xs text-muted-foreground">
+                      {h.stats.currentStreak}-day streak
+                    </span>
+                  )}
+                </li>
+              ))}
+            </ul>
+          </Widget>
+        </div>
+        <div className="divide-y lg:border-l lg:pl-10">
+          <Widget
+            title="Upcoming events"
+            to="/calendar"
+            linkLabel="Calendar"
+            state={eventsQ}
+            empty={{ when: upcoming.length === 0, title: "No events in the next 7 days" }}
+          >
+            <ul className="space-y-2">
+              {upcoming.slice(0, 6).map(({ e, d }) => (
+                <li key={`${e.id}-${d}`} className="flex items-start justify-between gap-2 text-sm">
+                  <span className="min-w-0">
+                    <span className="font-medium">{e.title}</span>
+                    {e.location && (
+                      <span className="block truncate text-xs text-muted-foreground">{e.location}</span>
+                    )}
+                  </span>
+                  <span className="shrink-0 text-right text-xs text-muted-foreground">
+                    {shortDate(d)}
+                    <br />
+                    {e.allDay ? "All day" : fmtTime(e.startsAt!, tz, true)}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          </Widget>
+          <Widget
+            title="Money this month"
+            to="/finance"
+            linkLabel="Finance"
+            state={moneyQ}
+            empty={{
+              when: (moneyQ.data?.transactionCount ?? 0) === 0,
+              title: "No transactions recorded this month",
+            }}
+          >
+            {moneyQ.data && moneyQ.data.transactionCount > 0 && (
+              <dl className="grid grid-cols-3 gap-2 text-sm">
+                {[
+                  ["Income", moneyQ.data.incomeMinor],
+                  ["Expenses", moneyQ.data.expensesMinor],
+                  ["Net", moneyQ.data.netCashFlowMinor],
+                ].map(([label, v]) => (
+                  <div key={label as string}>
+                    <dt className="text-xs text-muted-foreground">{label}</dt>
+                    <dd className="font-semibold">{formatMoney(v as number)}</dd>
+                  </div>
+                ))}
+              </dl>
+            )}
+            {moneyQ.data && moneyQ.data.budgets.some((b) => b.state === "over") && (
+              <p className="mt-3 text-sm font-medium text-destructive">
+                {moneyQ.data.budgets.filter((b) => b.state === "over").length} budget over limit
+              </p>
+            )}
+            {moneyQ.data && moneyQ.data.budgets.some((b) => b.state === "warning") && (
+              <p className="mt-1 text-sm font-medium text-warning">
+                {moneyQ.data.budgets.filter((b) => b.state === "warning").length} budget near limit
+              </p>
+            )}
+          </Widget>
+        </div>
       </div>
     </>
   );

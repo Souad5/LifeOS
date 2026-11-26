@@ -5,6 +5,8 @@ import { csrfProtection, loadSession } from "./middleware/auth";
 import { accessLog, errorHandler, notFoundHandler, requestId } from "./middleware/common";
 import type { AppContext } from "./middleware/context";
 import { authRoutes, type AuthRouteOptions } from "./modules/auth/routes";
+import { categoryRoutes } from "./modules/categories/routes";
+import { projectRoutes } from "./modules/projects/routes";
 import { settingsRoutes } from "./modules/settings/routes";
 
 export function createApp(ctx: AppContext, opts: Partial<AuthRouteOptions> = {}): Express {
@@ -36,6 +38,8 @@ export function createApp(ctx: AppContext, opts: Partial<AuthRouteOptions> = {})
     authRoutes(ctx, { loginRateLimit: opts.loginRateLimit ?? { windowMs: 15 * 60_000, max: 20 } }),
   );
   api.use("/settings", settingsRoutes(ctx));
+  api.use("/categories", categoryRoutes(ctx));
+  api.use("/projects", projectRoutes(ctx));
 
   app.use("/api/v1", api);
   app.use(notFoundHandler);

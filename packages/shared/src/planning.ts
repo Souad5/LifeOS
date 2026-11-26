@@ -69,11 +69,15 @@ export const updateProjectSchema = projectFields
 
 const limit = z.coerce.number().int().min(1).max(100).default(50);
 
+export type CreateProjectInput = z.infer<typeof createProjectSchema>;
+export type UpdateProjectInput = z.infer<typeof updateProjectSchema>;
+
 export const listProjectsQuerySchema = z.object({
   limit,
   cursor: z.string().max(200).optional(),
   status: z.enum(PROJECT_STATUSES).optional(),
 });
+export type ListProjectsQuery = z.infer<typeof listProjectsQuerySchema>;
 
 // ---- Tasks -----------------------------------------------------------------------------
 const taskFields = z.object({

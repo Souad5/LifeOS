@@ -1,4 +1,4 @@
-import { FolderKanban, ListChecks, Settings, type LucideIcon } from "lucide-react";
+import { FolderKanban, ListChecks, Repeat, Settings, type LucideIcon } from "lucide-react";
 
 export interface NavItem {
   to: string;
@@ -22,5 +22,6 @@ export const NAV_GROUPS: NavGroup[] = [
       { to: "/projects", label: "Projects", icon: FolderKanban },
     ],
   },
+  { label: "Growth", items: [{ to: "/habits", label: "Habits", icon: Repeat }] },
   { label: "Preferences", items: [{ to: "/settings", label: "Settings", icon: Settings }] },
 ];

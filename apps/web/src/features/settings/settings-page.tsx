@@ -15,7 +15,7 @@ import { z } from "zod";
 import { ErrorState, PageHeader } from "@/components/shared/page";
 import { Button } from "@/components/ui/button";
 import { Alert, Card, Skeleton } from "@/components/ui/feedback";
-import { Field, Input, Select } from "@/components/ui/field";
+import { Field, Input, PasswordInput, Select } from "@/components/ui/field";
 import { SESSION_KEY, useAuth } from "@/features/auth/auth-context";
 import { api, ApiError, applyFieldErrors, setCsrfToken } from "@/lib/api";
 
@@ -200,8 +200,7 @@ function PasswordForm() {
       <form noValidate className="max-w-sm space-y-4" onSubmit={form.handleSubmit((v) => m.mutate(v))}>
         <Field label="Current password" error={errors.currentPassword?.message}>
           {(p) => (
-            <Input
-              type="password"
+            <PasswordInput
               autoComplete="current-password"
               placeholder="Enter your current password"
               {...p}
@@ -211,8 +210,7 @@ function PasswordForm() {
         </Field>
         <Field label="New password" hint="At least 12 characters." error={errors.newPassword?.message}>
           {(p) => (
-            <Input
-              type="password"
+            <PasswordInput
               autoComplete="new-password"
               placeholder="At least 12 characters"
               {...p}

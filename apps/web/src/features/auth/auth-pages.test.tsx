@@ -2,7 +2,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { Field, Input } from "@/components/ui/field";
+import { Field, Input, PasswordInput } from "@/components/ui/field";
 import { LoginPage } from "./auth-pages";
 
 afterEach(() => vi.restoreAllMocks());
@@ -26,6 +26,22 @@ describe("Field", () => {
     const err = screen.getByRole("alert");
     expect(err).toHaveTextContent("Enter a valid email");
     expect(input.getAttribute("aria-describedby")).toContain(err.id);
+  });
+});
+
+describe("PasswordInput", () => {
+  it("hides the password by default and toggles visibility with an accessible button", async () => {
+    render(<Field label="Password">{(p) => <PasswordInput {...p} defaultValue="secret-value" />}</Field>);
+    const input = screen.getByLabelText("Password");
+    expect(input).toHaveAttribute("type", "password");
+    const toggle = screen.getByRole("button", { name: "Show password" });
+    expect(toggle).toHaveAttribute("aria-pressed", "false");
+    await userEvent.click(toggle);
+    expect(input).toHaveAttribute("type", "text");
+    expect(input).toHaveValue("secret-value");
+    expect(screen.getByRole("button", { name: "Hide password" })).toHaveAttribute("aria-pressed", "true");
+    await userEvent.click(screen.getByRole("button", { name: "Hide password" }));
+    expect(input).toHaveAttribute("type", "password");
   });
 });
 

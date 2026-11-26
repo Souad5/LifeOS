@@ -4,7 +4,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useState, type ReactNode } from "react";
 import { useForm } from "react-hook-form";
 import { Button } from "@/components/ui/button";
-import { Field, Input } from "@/components/ui/field";
+import { Field, Input, PasswordInput } from "@/components/ui/field";
 import { Alert } from "@/components/ui/feedback";
 import { api, ApiError, applyFieldErrors } from "@/lib/api";
 import { SESSION_KEY } from "./auth-context";
@@ -61,8 +61,7 @@ export function LoginPage() {
         </Field>
         <Field label="Password" error={errors.password?.message}>
           {(p) => (
-            <Input
-              type="password"
+            <PasswordInput
               autoComplete="current-password"
               placeholder="Enter your password"
               {...p}
@@ -127,8 +126,7 @@ export function SetupPage() {
         </Field>
         <Field label="Password" hint="At least 12 characters." error={errors.password?.message}>
           {(p) => (
-            <Input
-              type="password"
+            <PasswordInput
               autoComplete="new-password"
               placeholder="At least 12 characters"
               {...p}

@@ -47,15 +47,7 @@ export const NAV_GROUPS: NavGroup[] = [
   },
   {
     label: "Money",
-    items: [
-      {
-        to: "/finance",
-        label: "Finance",
-        icon: Wallet,
-        soon: true,
-        blurb: "Accounts, income, expenses, budgets, savings, debts and transactions in BDT.",
-      },
-    ],
+    items: [{ to: "/finance", label: "Finance", icon: Wallet }],
   },
   {
     label: "Life",

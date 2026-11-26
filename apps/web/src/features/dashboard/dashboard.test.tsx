@@ -1,4 +1,4 @@
-import type { HabitDto, TaskDto } from "@lifeos/shared";
+import type { FinanceSummaryDto, HabitDto, TaskDto } from "@lifeos/shared";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { render, screen, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
@@ -49,9 +49,30 @@ const habit = (over: Partial<HabitDto>): HabitDto => ({
   ...over,
 });
 
-function mockApi(tasks: TaskDto[], habits: HabitDto[]) {
+const money = (over: Partial<FinanceSummaryDto> = {}): FinanceSummaryDto => ({
+  month: "2026-11",
+  period: { start: "2026-10-31T18:00:00.000Z", end: "2026-11-30T18:00:00.000Z", timezone: "Asia/Dhaka" },
+  currency: "BDT",
+  transactionCount: 0,
+  incomeMinor: 0,
+  expensesMinor: 0,
+  netCashFlowMinor: 0,
+  expensesByCategory: [],
+  budgets: [],
+  budgetedMinor: 0,
+  unbudgetedSpendMinor: 0,
+  accounts: [],
+  assetsMinor: 0,
+  receivablesMinor: 0,
+  liabilitiesMinor: 0,
+  netWorthMinor: 0,
+  ...over,
+});
+
+function mockApi(tasks: TaskDto[], habits: HabitDto[], finance: FinanceSummaryDto = money()) {
   vi.spyOn(globalThis, "fetch").mockImplementation(async (input) => {
     const url = String(input);
+    if (url.includes("/finance/summary")) return json(finance);
     if (url.includes("/habits")) return json(habits);
     if (url.includes("overdue=true"))
       return json({ items: tasks.filter((t) => t.overdue), nextCursor: null });
@@ -92,12 +113,41 @@ describe("DashboardPage", () => {
     expect(await within(habits).findByText("1 of 2 done")).toBeInTheDocument(); // Gym is not scheduled today
   });
 
+  it("shows this month's income, expenses and budget warnings from the finance summary", async () => {
+    mockApi(
+      [],
+      [],
+      money({
+        transactionCount: 3,
+        incomeMinor: 5000000,
+        expensesMinor: 130000,
+        netCashFlowMinor: 4870000,
+        budgets: [
+          {
+            categoryId: "c1",
+            limitMinor: 10000,
+            spentMinor: 12000,
+            remainingMinor: -2000,
+            percentUsed: 1.2,
+            state: "over",
+          },
+        ],
+      }),
+    );
+    renderPage();
+    const card = screen.getByRole("region", { name: "Money this month" });
+    expect(await within(card).findByText("৳50,000.00")).toBeInTheDocument();
+    expect(within(card).getByText("৳1,300.00")).toBeInTheDocument();
+    expect(within(card).getByText("1 budget over limit")).toBeInTheDocument();
+  });
+
   it("shows friendly empty states instead of zeros or fake data", async () => {
     mockApi([], []);
     renderPage();
     expect(await screen.findByText("Nothing due today")).toBeInTheDocument();
     expect(screen.getByText("Nothing overdue")).toBeInTheDocument();
     expect(screen.getByText("No habits scheduled today")).toBeInTheDocument();
+    expect(screen.getByText("No transactions recorded this month")).toBeInTheDocument();
   });
 
   it("shows an error state with retry when a widget fails", async () => {

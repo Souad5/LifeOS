@@ -145,6 +145,13 @@ describe("navigation", () => {
       "Settings",
     ]);
     const built = items.filter((i) => !i.soon).map((i) => i.label);
-    expect(built).toEqual(["Dashboard", "Tasks & Projects", "Goals & Milestones", "Habits", "Settings"]);
+    expect(built).toEqual([
+      "Dashboard",
+      "Tasks & Projects",
+      "Goals & Milestones",
+      "Habits",
+      "Finance",
+      "Settings",
+    ]);
   });
 });

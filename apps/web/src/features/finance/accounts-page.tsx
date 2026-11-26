@@ -1,0 +1,185 @@
+import { ACCOUNT_TYPES, formatMoney, type AccountDto, type AccountType } from "@lifeos/shared";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { Archive, ArchiveRestore, Plus, Trash2 } from "lucide-react";
+import { useState } from "react";
+import { toast } from "sonner";
+import { EmptyState, ErrorState } from "@/components/shared/page";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Alert } from "@/components/ui/feedback";
+import { Field, Input } from "@/components/ui/field";
+import { SelectField } from "@/components/ui/select-field";
+import { Skeleton } from "@/components/ui/skeleton";
+import { ApiError } from "@/lib/api";
+import { createAccount, deleteAccount, updateAccount } from "./finance-api";
+import { useAccounts, useMoneyField } from "./shared";
+
+const TYPE_LABEL: Record<AccountType, string> = {
+  cash: "Cash",
+  bank: "Bank",
+  mobile_wallet: "Mobile wallet",
+  other: "Other",
+};
+
+function AccountForm({ onSaved, onClose }: { onSaved: () => void; onClose: () => void }) {
+  const qc = useQueryClient();
+  const opening = useMoneyField({ label: "Opening balance (৳)", allowNegative: true, optional: true });
+  const [name, setName] = useState("");
+  const [type, setType] = useState<AccountType>("cash");
+  const [errors, setErrors] = useState<Record<string, string>>({});
+  const [formError, setFormError] = useState<string | null>(null);
+  const save = useMutation({
+    mutationFn: (openingBalanceMinor: number | undefined) =>
+      createAccount({ name, type, ...(openingBalanceMinor === undefined ? {} : { openingBalanceMinor }) }),
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: ["finance"] });
+      onSaved();
+    },
+    onError: (e) => {
+      if (e instanceof ApiError && e.fields) setErrors(e.fields);
+      setFormError(e instanceof ApiError ? e.message : "Couldn't save the account.");
+    },
+  });
+  return (
+    <form
+      noValidate
+      className="space-y-4"
+      onSubmit={(e) => {
+        e.preventDefault();
+        setFormError(null);
+        const minor = opening.parse();
+        if (!name.trim()) return setErrors({ name: "Required" });
+        setErrors({});
+        if (minor === null) return;
+        save.mutate(minor);
+      }}
+    >
+      {formError && <Alert tone="error">{formError}</Alert>}
+      <Field label="Name" error={errors.name}>
+        {(p) => (
+          <Input
+            {...p}
+            placeholder="e.g. bKash, City Bank, Wallet"
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+          />
+        )}
+      </Field>
+      <Field label="Type">
+        {(p) => (
+          <SelectField
+            {...p}
+            value={type}
+            onValueChange={(v) => setType(v as AccountType)}
+            options={ACCOUNT_TYPES.map((t) => ({ value: t, label: TYPE_LABEL[t] }))}
+          />
+        )}
+      </Field>
+      {opening.field}
+      <div className="flex justify-end gap-2">
+        <Button variant="outline" onClick={onClose}>
+          Cancel
+        </Button>
+        <Button type="submit" loading={save.isPending}>
+          Save account
+        </Button>
+      </div>
+    </form>
+  );
+}
+
+export function AccountsPage() {
+  const qc = useQueryClient();
+  const q = useAccounts(true);
+  const [creating, setCreating] = useState(false);
+  const refresh = () => void qc.invalidateQueries({ queryKey: ["finance"] });
+  const fail = (e: unknown) => toast.error(e instanceof ApiError ? e.message : "Something went wrong");
+  const archive = useMutation({
+    mutationFn: (a: AccountDto) => updateAccount(a.id, { archived: !a.archived }),
+    onSuccess: refresh,
+    onError: fail,
+  });
+  const remove = useMutation({
+    mutationFn: (id: string) => deleteAccount(id),
+    onSuccess: () => {
+      toast.success("Account deleted");
+      refresh();
+    },
+    onError: fail,
+  });
+
+  return (
+    <div className="space-y-4">
+      <div className="flex justify-end">
+        <Button onClick={() => setCreating(true)}>
+          <Plus aria-hidden /> New account
+        </Button>
+      </div>
+      {q.isPending && <Skeleton className="h-16" />}
+      {q.isError && <ErrorState error={q.error} onRetry={() => void q.refetch()} />}
+      {q.data && q.data.length === 0 && (
+        <EmptyState
+          title="No accounts yet"
+          description="Add the places your money lives: cash, a bank, bKash, Nagad. Balances are tracked by hand, nothing is connected."
+        />
+      )}
+      {q.data && q.data.length > 0 && (
+        <ul className="divide-y rounded-xl border bg-card">
+          {q.data.map((a) => (
+            <li key={a.id} className="flex flex-wrap items-center gap-3 px-4 py-3">
+              <div className="min-w-0 flex-1">
+                <p className="font-medium">{a.name}</p>
+                <p className="flex items-center gap-2 text-xs text-muted-foreground">
+                  {TYPE_LABEL[a.type]}
+                  {a.archived && <Badge variant="outline">Archived</Badge>}
+                </p>
+              </div>
+              <span className={`font-semibold tabular-nums ${a.balanceMinor < 0 ? "text-destructive" : ""}`}>
+                {formatMoney(a.balanceMinor)}
+              </span>
+              <div className="flex gap-1">
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  aria-label={`${a.archived ? "Unarchive" : "Archive"} ${a.name}`}
+                  onClick={() => archive.mutate(a)}
+                >
+                  {a.archived ? <ArchiveRestore aria-hidden /> : <Archive aria-hidden />}
+                </Button>
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  aria-label={`Delete ${a.name}`}
+                  onClick={() => remove.mutate(a.id)}
+                >
+                  <Trash2 aria-hidden />
+                </Button>
+              </div>
+            </li>
+          ))}
+        </ul>
+      )}
+      <p className="text-xs text-muted-foreground">
+        An account with history can't be deleted; archive it instead. Archived accounts take no new entries.
+      </p>
+      <Dialog open={creating} onOpenChange={setCreating}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>New account</DialogTitle>
+            <DialogDescription>
+              You maintain the balance yourself. Nothing is connected to a bank or wallet.
+            </DialogDescription>
+          </DialogHeader>
+          <AccountForm
+            onSaved={() => {
+              toast.success("Account created");
+              setCreating(false);
+            }}
+            onClose={() => setCreating(false)}
+          />
+        </DialogContent>
+      </Dialog>
+    </div>
+  );
+}

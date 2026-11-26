@@ -7,6 +7,13 @@ import { NotFoundPage } from "@/features/errors/error-pages";
 import { DashboardPage } from "@/features/dashboard/dashboard-page";
 import { ComingSoonPage } from "@/features/errors/coming-soon";
 import { NAV_ITEMS } from "@/components/shared/nav";
+import { AccountsPage } from "@/features/finance/accounts-page";
+import { BudgetsPage } from "@/features/finance/budgets-page";
+import { DebtsPage } from "@/features/finance/debts-page";
+import { FinanceLayout } from "@/features/finance/finance-layout";
+import { OverviewPage } from "@/features/finance/overview-page";
+import { SavingsPage } from "@/features/finance/savings-page";
+import { TransactionsPage } from "@/features/finance/transactions-page";
 import { GoalsPage } from "@/features/goals/goals-page";
 import { HabitsPage } from "@/features/habits/habits-page";
 import { ProjectsPage } from "@/features/planning/projects-page";
@@ -60,6 +67,14 @@ export function App() {
             ))}
             <Route path="tasks" element={<TasksPage />} />
             <Route path="projects" element={<ProjectsPage />} />
+            <Route path="finance" element={<FinanceLayout />}>
+              <Route index element={<OverviewPage />} />
+              <Route path="transactions" element={<TransactionsPage />} />
+              <Route path="accounts" element={<AccountsPage />} />
+              <Route path="budgets" element={<BudgetsPage />} />
+              <Route path="debts" element={<DebtsPage />} />
+              <Route path="savings" element={<SavingsPage />} />
+            </Route>
             <Route path="goals" element={<GoalsPage />} />
             <Route path="habits" element={<HabitsPage />} />
             <Route path="settings" element={<SettingsPage />} />

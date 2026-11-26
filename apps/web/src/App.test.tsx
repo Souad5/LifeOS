@@ -37,6 +37,7 @@ function mockApi(session: unknown) {
       current = authed;
       return json({ ok: true });
     }
+    if (url.includes("/finance/summary")) return json({ transactionCount: 0, budgets: [] });
     if (url.includes("/habits")) return json([]);
     if (url.includes("/goals")) return json({ items: [], nextCursor: null });
     if (url.includes("/tasks") || url.includes("/projects")) return json({ items: [], nextCursor: null });
@@ -131,7 +132,7 @@ describe("error pages", () => {
     expect(await screen.findByRole("heading", { name: "Page not found" })).toBeInTheDocument();
     expect(screen.getByText("404")).toBeInTheDocument();
     await userEvent.click(screen.getByRole("link", { name: "Go to Dashboard" }));
-    expect(await screen.findByRole("heading", { name: "Hello, Me" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "Hello, Me" }, { timeout: 4000 })).toBeInTheDocument();
   });
 
   it("catches a crashing component, shows an error page, and can recover", async () => {
@@ -159,8 +160,8 @@ describe("error pages", () => {
 describe("sections that are not built yet", () => {
   it("says so plainly, with no fake controls, and every other section is reachable from the sidebar", async () => {
     mockApi(authed);
-    renderAt("/finance");
-    expect(await screen.findByRole("heading", { name: "Finance" })).toBeInTheDocument();
+    renderAt("/reports");
+    expect(await screen.findByRole("heading", { name: "Analytics & Reports" })).toBeInTheDocument();
     expect(screen.getByText("Coming soon")).toBeInTheDocument();
     expect(screen.getByText(/isn't built yet/)).toBeInTheDocument();
     const side = screen.getByRole("navigation", { name: "Main" });

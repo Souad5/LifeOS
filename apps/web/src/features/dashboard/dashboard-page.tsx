@@ -1,4 +1,4 @@
-import type { HabitDto, TaskDto } from "@lifeos/shared";
+import { formatMoney, type HabitDto, type TaskDto } from "@lifeos/shared";
 import { useQuery } from "@tanstack/react-query";
 import { AlertTriangle, ArrowRight } from "lucide-react";
 import type { ReactNode } from "react";
@@ -8,9 +8,10 @@ import { Badge } from "@/components/ui/badge";
 import { Card, CardAction, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useAuthOptional } from "@/features/auth/auth-context";
+import { getSummary } from "@/features/finance/finance-api";
 import { listHabits } from "@/features/habits/habits-api";
 import { listTasks } from "@/features/planning/planning-api";
-import { todayRange } from "@/lib/tz";
+import { todayIn, todayRange } from "@/lib/tz";
 
 const DEFAULT_TZ = "Asia/Dhaka";
 const time = (iso: string, tz: string) =>
@@ -77,6 +78,8 @@ export function DashboardPage() {
     queryFn: () => listTasks({ overdue: true, sort: "dueAt" }),
   });
   const habitsQ = useQuery({ queryKey: ["habits"], queryFn: listHabits });
+  const month = todayIn(tz).slice(0, 7);
+  const moneyQ = useQuery({ queryKey: ["finance", "summary", month], queryFn: () => getSummary(month) });
 
   const today: TaskDto[] = (todayQ.data?.items ?? []).filter((t) => t.status !== "cancelled");
   const doneToday = today.filter((t) => t.status === "completed").length;
@@ -138,6 +141,42 @@ export function DashboardPage() {
               </li>
             ))}
           </ul>
+        </Widget>
+
+        <Widget
+          title="Money this month"
+          to="/finance"
+          linkLabel="Finance"
+          state={moneyQ}
+          empty={{
+            when: (moneyQ.data?.transactionCount ?? 0) === 0,
+            title: "No transactions recorded this month",
+          }}
+        >
+          {moneyQ.data && moneyQ.data.transactionCount > 0 && (
+            <dl className="grid grid-cols-3 gap-2 text-sm">
+              {[
+                ["Income", moneyQ.data.incomeMinor],
+                ["Expenses", moneyQ.data.expensesMinor],
+                ["Net", moneyQ.data.netCashFlowMinor],
+              ].map(([label, v]) => (
+                <div key={label as string}>
+                  <dt className="text-xs text-muted-foreground">{label}</dt>
+                  <dd className="font-semibold">{formatMoney(v as number)}</dd>
+                </div>
+              ))}
+            </dl>
+          )}
+          {moneyQ.data && moneyQ.data.budgets.some((b) => b.state === "over") && (
+            <p className="mt-3 text-sm font-medium text-destructive">
+              {moneyQ.data.budgets.filter((b) => b.state === "over").length} budget over limit
+            </p>
+          )}
+          {moneyQ.data && moneyQ.data.budgets.some((b) => b.state === "warning") && (
+            <p className="mt-1 text-sm font-medium text-warning">
+              {moneyQ.data.budgets.filter((b) => b.state === "warning").length} budget near limit
+            </p>
+          )}
         </Widget>
 
         <Widget

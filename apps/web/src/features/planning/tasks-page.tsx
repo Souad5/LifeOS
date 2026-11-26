@@ -77,15 +77,7 @@ export function TasksPage() {
 
   return (
     <>
-      <PageHeader
-        title="Tasks"
-        description="Everything on your plate, with what's overdue called out."
-        actions={
-          <Button onClick={() => setEditing("new")}>
-            <Plus className="size-4" aria-hidden /> New task
-          </Button>
-        }
-      />
+      <PageHeader title="Tasks" description="Everything on your plate, with what's overdue called out." />
       <div className="mb-4 max-w-xs">
         <SelectField
           aria-label="Filter by status"

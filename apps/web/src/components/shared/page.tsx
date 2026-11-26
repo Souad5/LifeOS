@@ -33,7 +33,7 @@ export function EmptyState({
   action?: ReactNode;
 }) {
   return (
-    <div className="rounded-(--radius-panel) border border-dashed border-border-strong px-6 py-10 text-center">
+    <div className="rounded-xl bg-muted/50 px-6 py-12 text-center">
       <p className="font-medium">{title}</p>
       {description && <p className="mx-auto mt-1 max-w-sm text-sm text-muted-foreground">{description}</p>}
       {action && <div className="mt-4 flex justify-center">{action}</div>}

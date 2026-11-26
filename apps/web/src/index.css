@@ -111,6 +111,13 @@
   --color-sidebar: var(--sidebar);
 }
 
+/* Tailwind 4 draws borders in currentColor by default; shadcn components expect the soft token instead. */
+@layer base {
+  * {
+    border-color: var(--color-border);
+  }
+}
+
 html {
   background: var(--bg);
 }

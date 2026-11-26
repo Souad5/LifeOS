@@ -175,7 +175,7 @@ export function HabitsPage() {
     <>
       <PageHeader
         title="Habits"
-        description="Check in each day. Unscheduled and skipped days never count against you."
+        description="Skipped and unscheduled days never count against you."
         actions={
           <Button onClick={() => setCreating(true)}>
             <Plus aria-hidden /> New habit

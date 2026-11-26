@@ -86,7 +86,7 @@ export function TasksPage() {
   return (
     <>
       <PlanTabs />
-      <PageHeader title="Tasks" description="Everything on your plate, with what's overdue called out." />
+      <PageHeader title="Tasks" />
       <div className="mb-4 max-w-xs">
         <SelectField
           aria-label="Filter by status"

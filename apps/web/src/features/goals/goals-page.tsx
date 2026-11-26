@@ -57,7 +57,7 @@ export function GoalsPage() {
     <>
       <PageHeader
         title="Goals & Milestones"
-        description="Long-term outcomes, broken into milestones and linked tasks. A goal is only completed when you say so."
+        description="A goal is only completed when you say so."
         actions={
           <Button onClick={() => setCreating(true)}>
             <Plus aria-hidden /> New goal

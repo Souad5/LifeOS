@@ -341,7 +341,7 @@ export function SettingsPage() {
   const { preferences } = useAuth();
   return (
     <>
-      <PageHeader title="Settings" description="Your profile, preferences and account security." />
+      <PageHeader title="Settings" />
       <div className="space-y-5">
         <ProfileForm />
         {preferences && <PreferencesForm prefs={preferences} />}

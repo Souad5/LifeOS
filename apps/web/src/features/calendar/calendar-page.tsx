@@ -107,7 +107,6 @@ export function CalendarPage() {
     <>
       <PageHeader
         title="Today & Calendar"
-        description="Your events, task deadlines and scheduled tasks together, in your time zone."
         actions={
           <Button onClick={() => setEditing("new")}>
             <Plus aria-hidden /> New event

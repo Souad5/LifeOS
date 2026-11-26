@@ -14,10 +14,7 @@ const TABS = [
 export function FinanceLayout() {
   return (
     <>
-      <PageHeader
-        title="Finance"
-        description="Accounts, transactions, budgets, debts and savings, all in taka (৳). Everything is tracked by hand."
-      />
+      <PageHeader title="Finance" />
       <nav aria-label="Finance sections" className="mb-5 flex gap-1 overflow-x-auto border-b">
         {TABS.map((t) => (
           <NavLink

@@ -41,7 +41,7 @@ export function ProjectsPage() {
   return (
     <>
       <PlanTabs />
-      <PageHeader title="Projects" description="Group related tasks into a body of work." />
+      <PageHeader title="Projects" />
       <Card className="mb-6">
         <CardContent>
           <form

@@ -1,19 +1,14 @@
 import { Router } from "express";
-import { createTaskSchema, listTasksQuerySchema, updateTaskSchema } from "@lifeos/shared";
+import { createTaskSchema, listTasksQuerySchema, taskScopeSchema, updateTaskSchema } from "@lifeos/shared";
+import { z } from "zod";
 import { createOnce } from "../../lib/create";
-import { AppError } from "../../lib/errors";
 import { asyncHandler, idParam, ok, parseWith } from "../../lib/http";
 import { requireAuth } from "../../middleware/auth";
 import type { AppContext } from "../../middleware/context";
-import {
-  createTask,
-  getTask,
-  listTasks,
-  restoreTask,
-  softDeleteTask,
-  transition,
-  updateTask,
-} from "./service";
+import { createSeries, deleteWithScope, editWithScope } from "./series";
+import { createTask, getTask, listTasks, restoreTask, transition } from "./service";
+
+const scopeQuery = z.object({ scope: taskScopeSchema.default("this") });
 
 export function taskRoutes(ctx: AppContext) {
   const router = Router();
@@ -30,9 +25,10 @@ export function taskRoutes(ctx: AppContext) {
     "/",
     asyncHandler(async (req, res) => {
       const input = parseWith(createTaskSchema, req.body);
-      if (input.recurrence) throw new AppError("VALIDATION_ERROR", "Recurring tasks are not available yet");
       const userId = req.auth!.userId;
-      const r = await createOnce(ctx.db, req, "task.create", input, (tx) => createTask(tx, userId, input));
+      const r = await createOnce(ctx.db, req, "task.create", input, (tx) =>
+        input.recurrence ? createSeries(tx, userId, input) : createTask(tx, userId, input),
+      );
       ok(res, r.body, r.status);
     }),
   );
@@ -46,14 +42,16 @@ export function taskRoutes(ctx: AppContext) {
     "/:id",
     asyncHandler(async (req, res) => {
       const input = parseWith(updateTaskSchema, req.body);
-      ok(res, await updateTask(ctx.db, req.auth!.userId, idParam(req), input));
+      const { scope } = parseWith(scopeQuery, req.query);
+      ok(res, await editWithScope(ctx.db, req.auth!.userId, idParam(req), scope, input));
     }),
   );
 
   router.delete(
     "/:id",
     asyncHandler(async (req, res) => {
-      await softDeleteTask(ctx.db, req.auth!.userId, idParam(req));
+      const { scope } = parseWith(scopeQuery, req.query);
+      await deleteWithScope(ctx.db, req.auth!.userId, idParam(req), scope);
       ok(res, { id: idParam(req) });
     }),
   );

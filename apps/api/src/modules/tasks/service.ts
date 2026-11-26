@@ -3,6 +3,7 @@ import type { Prisma, Task } from "@prisma/client";
 import type { Db, Tx } from "../../lib/db";
 import { AppError, notFound } from "../../lib/errors";
 import { paginate } from "../../lib/page";
+import { ensureAllHorizons } from "./series";
 
 const OPEN = ["TODO", "IN_PROGRESS"] as const;
 const day = (d: Date | null) => (d ? d.toISOString().slice(0, 10) : null);
@@ -224,6 +225,7 @@ export function listWhere(userId: string, q: ListTasksQuery, now: Date): Prisma.
 }
 
 export async function listTasks(db: Db, userId: string, q: ListTasksQuery) {
+  await ensureAllHorizons(db, userId);
   const now = new Date();
   const where = listWhere(userId, q, now);
   const page = await paginate(

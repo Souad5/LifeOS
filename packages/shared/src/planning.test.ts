@@ -14,8 +14,12 @@ describe("task schemas", () => {
 
   it("rejects scheduledEndAt <= scheduledStartAt", () => {
     const base = { title: "x", scheduledStartAt: "2026-11-27T04:00:00.000Z" };
-    expect(createTaskSchema.safeParse({ ...base, scheduledEndAt: "2026-11-27T04:00:00.000Z" }).success).toBe(false);
-    expect(createTaskSchema.safeParse({ ...base, scheduledEndAt: "2026-11-27T05:00:00.000Z" }).success).toBe(true);
+    expect(createTaskSchema.safeParse({ ...base, scheduledEndAt: "2026-11-27T04:00:00.000Z" }).success).toBe(
+      false,
+    );
+    expect(createTaskSchema.safeParse({ ...base, scheduledEndAt: "2026-11-27T05:00:00.000Z" }).success).toBe(
+      true,
+    );
   });
 
   it("allows dueAt earlier than scheduledStartAt", () => {
@@ -49,9 +53,9 @@ describe("recurrenceRuleSchema", () => {
   });
 
   it("rejects rule with both until and count", () => {
-    expect(
-      recurrenceRuleSchema.safeParse({ kind: "daily", until: "2027-01-01", count: 3 }).success,
-    ).toBe(false);
+    expect(recurrenceRuleSchema.safeParse({ kind: "daily", until: "2027-01-01", count: 3 }).success).toBe(
+      false,
+    );
   });
 
   it("rejects every_n_days n=0 and monthly_day 32", () => {

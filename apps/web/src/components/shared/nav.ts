@@ -1,4 +1,4 @@
-import { Settings, type LucideIcon } from "lucide-react";
+import { FolderKanban, ListChecks, Settings, type LucideIcon } from "lucide-react";
 
 export interface NavItem {
   to: string;
@@ -15,5 +15,12 @@ export interface NavGroup {
  * when it ships, so the navigation never contains dead links.
  */
 export const NAV_GROUPS: NavGroup[] = [
+  {
+    label: "Plan",
+    items: [
+      { to: "/tasks", label: "Tasks", icon: ListChecks },
+      { to: "/projects", label: "Projects", icon: FolderKanban },
+    ],
+  },
   { label: "Preferences", items: [{ to: "/settings", label: "Settings", icon: Settings }] },
 ];

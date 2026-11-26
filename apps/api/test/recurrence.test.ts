@@ -6,13 +6,21 @@ const range = { startDate: "2026-11-26", fromDate: "2026-11-26", throughDate: "2
 describe("expandOccurrences", () => {
   it("daily yields every day inclusive", () => {
     expect(expandOccurrences({ rule: { kind: "daily" }, ...range })).toEqual([
-      "2026-11-26", "2026-11-27", "2026-11-28", "2026-11-29", "2026-11-30", "2026-12-01", "2026-12-02",
+      "2026-11-26",
+      "2026-11-27",
+      "2026-11-28",
+      "2026-11-29",
+      "2026-11-30",
+      "2026-12-01",
+      "2026-12-02",
     ]);
   });
 
   it("every_n_days anchors on startDate", () => {
     expect(expandOccurrences({ rule: { kind: "every_n_days", n: 3 }, ...range })).toEqual([
-      "2026-11-26", "2026-11-29", "2026-12-02",
+      "2026-11-26",
+      "2026-11-29",
+      "2026-12-02",
     ]);
     expect(
       expandOccurrences({ rule: { kind: "every_n_days", n: 3 }, ...range, fromDate: "2026-11-27" }),
@@ -22,7 +30,9 @@ describe("expandOccurrences", () => {
   it("weekdays [1,3,5] only Mon/Wed/Fri", () => {
     // 2026-11-26 is a Thursday.
     expect(expandOccurrences({ rule: { kind: "weekdays", days: [1, 3, 5] }, ...range })).toEqual([
-      "2026-11-27", "2026-11-30", "2026-12-02",
+      "2026-11-27",
+      "2026-11-30",
+      "2026-12-02",
     ]);
   });
 
@@ -37,28 +47,48 @@ describe("expandOccurrences", () => {
   it("until is inclusive, count stops generation across calls", () => {
     expect(expandOccurrences({ rule: { kind: "daily", until: "2026-11-28" }, ...range })).toHaveLength(3);
     const counted = { kind: "daily", count: 3 } as const;
-    expect(expandOccurrences({ rule: counted, ...range })).toEqual(["2026-11-26", "2026-11-27", "2026-11-28"]);
+    expect(expandOccurrences({ rule: counted, ...range })).toEqual([
+      "2026-11-26",
+      "2026-11-27",
+      "2026-11-28",
+    ]);
     // A later window never produces more than the 3 total.
     expect(
-      expandOccurrences({ rule: counted, startDate: "2026-11-26", fromDate: "2026-11-28", throughDate: "2027-01-01" }),
+      expandOccurrences({
+        rule: counted,
+        startDate: "2026-11-26",
+        fromDate: "2026-11-28",
+        throughDate: "2027-01-01",
+      }),
     ).toEqual(["2026-11-28"]);
   });
 
   it("empty when fromDate > throughDate", () => {
     expect(
-      expandOccurrences({ rule: { kind: "daily" }, startDate: "2026-11-26", fromDate: "2026-12-05", throughDate: "2026-12-01" }),
+      expandOccurrences({
+        rule: { kind: "daily" },
+        startDate: "2026-11-26",
+        fromDate: "2026-12-05",
+        throughDate: "2026-12-01",
+      }),
     ).toEqual([]);
   });
 });
 
 describe("occurrenceInstant", () => {
   it("09:00 Asia/Dhaka = 03:00Z", () => {
-    expect(occurrenceInstant("2026-11-26", "09:00", "Asia/Dhaka").toISOString()).toBe("2026-11-26T03:00:00.000Z");
+    expect(occurrenceInstant("2026-11-26", "09:00", "Asia/Dhaka").toISOString()).toBe(
+      "2026-11-26T03:00:00.000Z",
+    );
   });
 
   it("09:00 Europe/London is 09:00Z before and 08:00Z after the March change", () => {
-    expect(occurrenceInstant("2027-03-27", "09:00", "Europe/London").toISOString()).toBe("2027-03-27T09:00:00.000Z");
-    expect(occurrenceInstant("2027-03-29", "09:00", "Europe/London").toISOString()).toBe("2027-03-29T08:00:00.000Z");
+    expect(occurrenceInstant("2027-03-27", "09:00", "Europe/London").toISOString()).toBe(
+      "2027-03-27T09:00:00.000Z",
+    );
+    expect(occurrenceInstant("2027-03-29", "09:00", "Europe/London").toISOString()).toBe(
+      "2027-03-29T08:00:00.000Z",
+    );
   });
 
   it("nonexistent local time (spring-forward gap) resolves to a valid instant after the gap start", () => {

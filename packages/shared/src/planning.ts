@@ -117,7 +117,10 @@ export const listTasksQuerySchema = z.object({
   categoryId: uuid.optional(),
   dueFrom: isoInstant.optional(),
   dueTo: isoInstant.optional(),
-  overdue: z.enum(["true", "false"]).transform((v) => v === "true").optional(),
+  overdue: z
+    .enum(["true", "false"])
+    .transform((v) => v === "true")
+    .optional(),
   q: z.string().trim().max(200).optional(),
   sort: sortField.optional(),
 });

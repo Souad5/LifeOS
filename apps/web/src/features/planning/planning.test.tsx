@@ -1,0 +1,123 @@
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { render, screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { MemoryRouter } from "react-router-dom";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { NAV_GROUPS } from "@/components/shared/nav";
+import { TaskForm } from "./task-form";
+import { TasksPage } from "./tasks-page";
+
+afterEach(() => vi.restoreAllMocks());
+
+const json = (data: unknown, status = 200) => new Response(JSON.stringify({ data }), { status });
+const err = (code: string, message: string, status: number, fields?: Record<string, string>) =>
+  new Response(JSON.stringify({ error: { code, message, fields, requestId: "r" } }), { status });
+
+const task = (over: Record<string, unknown> = {}) => ({
+  id: "11111111-1111-4111-8111-111111111111",
+  title: "Pay rent",
+  description: null,
+  notes: null,
+  status: "todo",
+  priority: "medium",
+  categoryId: null,
+  projectId: null,
+  dueAt: null,
+  scheduledStartAt: null,
+  scheduledEndAt: null,
+  estimatedMinutes: null,
+  actualMinutes: null,
+  completedAt: null,
+  seriesId: null,
+  occurrenceDate: null,
+  overdue: false,
+  createdAt: "2026-11-26T00:00:00.000Z",
+  updatedAt: "2026-11-26T00:00:00.000Z",
+  ...over,
+});
+
+const wrap = (ui: React.ReactNode) =>
+  render(
+    <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+      <MemoryRouter>{ui}</MemoryRouter>
+    </QueryClientProvider>,
+  );
+
+describe("TasksPage", () => {
+  it("shows skeleton then empty state", async () => {
+    vi.spyOn(globalThis, "fetch").mockResolvedValue(json({ items: [], nextCursor: null }));
+    wrap(<TasksPage />);
+    expect(screen.getByTestId("tasks-loading")).toBeInTheDocument();
+    expect(await screen.findByText("No tasks yet")).toBeInTheDocument();
+  });
+
+  it("shows error state with retry on failure", async () => {
+    const f = vi
+      .spyOn(globalThis, "fetch")
+      .mockResolvedValueOnce(err("INTERNAL_ERROR", "Boom", 500))
+      .mockResolvedValue(json({ items: [], nextCursor: null }));
+    wrap(<TasksPage />);
+    expect(await screen.findByText("Boom")).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Try again" }));
+    expect(await screen.findByText("No tasks yet")).toBeInTheDocument();
+    expect(f).toHaveBeenCalledTimes(2);
+  });
+
+  it("overdue task shows the word Overdue", async () => {
+    vi.spyOn(globalThis, "fetch").mockResolvedValue(
+      json({ items: [task({ overdue: true, dueAt: "2026-11-01T00:00:00.000Z" })], nextCursor: null }),
+    );
+    wrap(<TasksPage />);
+    expect(await screen.findByText("Overdue")).toBeInTheDocument();
+  });
+
+  it("delete asks for confirmation and offers undo", async () => {
+    const f = vi.spyOn(globalThis, "fetch").mockImplementation(async (_u, init) => {
+      if (init?.method === "DELETE") return json({ ok: true });
+      return json({ items: [task()], nextCursor: null });
+    });
+    wrap(<TasksPage />);
+    await userEvent.click(await screen.findByRole("button", { name: "Delete Pay rent" }));
+    const dialog = await screen.findByRole("alertdialog");
+    expect(f.mock.calls.some(([, i]) => i?.method === "DELETE")).toBe(false);
+    await userEvent.click(within(dialog).getByRole("button", { name: "Delete" }));
+    expect(await screen.findByRole("button", { name: "Undo" })).toBeInTheDocument();
+  });
+});
+
+describe("TaskForm", () => {
+  it("shows a field error for a blank title and keeps typed values after a server error", async () => {
+    const f = vi.spyOn(globalThis, "fetch").mockResolvedValue(err("INTERNAL_ERROR", "Server down", 500));
+    wrap(<TaskForm onSaved={() => {}} onClose={() => {}} />);
+    await userEvent.type(screen.getByLabelText("Description"), "keep me");
+    await userEvent.click(screen.getByRole("button", { name: "Save task" }));
+    expect(await screen.findByText("Required")).toBeInTheDocument();
+    expect(f).not.toHaveBeenCalled();
+    await userEvent.type(screen.getByLabelText("Title"), "Write plan");
+    await userEvent.click(screen.getByRole("button", { name: "Save task" }));
+    expect(await screen.findByText("Server down")).toBeInTheDocument();
+    await waitFor(() => expect(screen.getByRole("button", { name: "Save task" })).toBeEnabled());
+    expect(screen.getByLabelText("Title")).toHaveValue("Write plan");
+    expect(screen.getByLabelText("Description")).toHaveValue("keep me");
+  });
+
+  it("editing a recurring task asks for scope before saving", async () => {
+    const f = vi.spyOn(globalThis, "fetch").mockResolvedValue(json(task()));
+    const t = task({ seriesId: "22222222-2222-4222-8222-222222222222", occurrenceDate: "2026-11-27" });
+    wrap(<TaskForm task={t as never} onSaved={() => {}} onClose={() => {}} />);
+    await userEvent.click(screen.getByRole("button", { name: "Save task" }));
+    expect(await screen.findByRole("group", { name: "Apply changes to" })).toBeInTheDocument();
+    expect(f).not.toHaveBeenCalled();
+    await userEvent.click(screen.getByRole("radio", { name: "This and future occurrences" }));
+    await userEvent.click(screen.getByRole("button", { name: "Apply" }));
+    await waitFor(() => expect(f).toHaveBeenCalled());
+    expect(String(f.mock.calls[0]![0])).toContain("scope=future");
+  });
+});
+
+describe("navigation", () => {
+  it("lists Tasks and Projects only among planning items", () => {
+    const plan = NAV_GROUPS.find((g) => g.label === "Plan");
+    expect(plan?.items.map((i) => i.label)).toEqual(["Tasks", "Projects"]);
+  });
+});

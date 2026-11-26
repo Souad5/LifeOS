@@ -1,0 +1,180 @@
+import { Router } from "express";
+import {
+  createAccountSchema,
+  createFinanceCategorySchema,
+  createTransactionSchema,
+  createTransferSchema,
+  listTransactionsQuerySchema,
+  updateAccountSchema,
+  updateFinanceCategorySchema,
+  updateTransactionSchema,
+  updateTransferSchema,
+} from "@lifeos/shared";
+import { z } from "zod";
+import { createOnce } from "../../lib/create";
+import { asyncHandler, idParam, ok, parseWith } from "../../lib/http";
+import { requireAuth } from "../../middleware/auth";
+import type { AppContext } from "../../middleware/context";
+import { createAccount, deleteAccount, listAccounts, updateAccount } from "./accounts";
+import {
+  createFinanceCategory,
+  deleteFinanceCategory,
+  listFinanceCategories,
+  renameFinanceCategory,
+} from "./categories";
+import {
+  createTransaction,
+  createTransfer,
+  deleteTransfer,
+  getTransaction,
+  listTransactions,
+  softDeleteTransaction,
+  updateTransaction,
+  updateTransfer,
+} from "./transactions";
+
+const flag = z.object({
+  includeArchived: z
+    .enum(["true", "false"])
+    .transform((v) => v === "true")
+    .optional(),
+});
+const kindQuery = z.object({ kind: z.enum(["income", "expense"]).optional() });
+
+export function financeRoutes(ctx: AppContext) {
+  const router = Router();
+  router.use(requireAuth);
+  const uid = (req: { auth?: { userId: string } }) => req.auth!.userId;
+  const db = ctx.db;
+
+  // accounts
+  router.get(
+    "/accounts",
+    asyncHandler(async (req, res) =>
+      ok(res, await listAccounts(db, uid(req), parseWith(flag, req.query).includeArchived)),
+    ),
+  );
+  router.post(
+    "/accounts",
+    asyncHandler(async (req, res) =>
+      ok(res, await createAccount(db, uid(req), parseWith(createAccountSchema, req.body)), 201),
+    ),
+  );
+  router.patch(
+    "/accounts/:id",
+    asyncHandler(async (req, res) =>
+      ok(res, await updateAccount(db, uid(req), idParam(req), parseWith(updateAccountSchema, req.body))),
+    ),
+  );
+  router.delete(
+    "/accounts/:id",
+    asyncHandler(async (req, res) => {
+      await deleteAccount(db, uid(req), idParam(req));
+      ok(res, { id: idParam(req) });
+    }),
+  );
+
+  // categories
+  router.get(
+    "/categories",
+    asyncHandler(async (req, res) =>
+      ok(res, await listFinanceCategories(db, uid(req), parseWith(kindQuery, req.query).kind)),
+    ),
+  );
+  router.post(
+    "/categories",
+    asyncHandler(async (req, res) =>
+      ok(
+        res,
+        await createFinanceCategory(db, uid(req), parseWith(createFinanceCategorySchema, req.body)),
+        201,
+      ),
+    ),
+  );
+  router.patch(
+    "/categories/:id",
+    asyncHandler(async (req, res) =>
+      ok(
+        res,
+        await renameFinanceCategory(
+          db,
+          uid(req),
+          idParam(req),
+          parseWith(updateFinanceCategorySchema, req.body).name,
+        ),
+      ),
+    ),
+  );
+  router.delete(
+    "/categories/:id",
+    asyncHandler(async (req, res) => {
+      await deleteFinanceCategory(db, uid(req), idParam(req));
+      ok(res, { id: idParam(req) });
+    }),
+  );
+
+  // transactions
+  router.get(
+    "/transactions",
+    asyncHandler(async (req, res) =>
+      ok(res, await listTransactions(db, uid(req), parseWith(listTransactionsQuerySchema, req.query))),
+    ),
+  );
+  router.post(
+    "/transactions",
+    asyncHandler(async (req, res) => {
+      const input = parseWith(createTransactionSchema, req.body);
+      const r = await createOnce(db, req, "finance.transaction.create", input, (tx) =>
+        createTransaction(tx, uid(req), input),
+      );
+      ok(res, r.body, r.status);
+    }),
+  );
+  router.get(
+    "/transactions/:id",
+    asyncHandler(async (req, res) => ok(res, await getTransaction(db, uid(req), idParam(req)))),
+  );
+  router.patch(
+    "/transactions/:id",
+    asyncHandler(async (req, res) =>
+      ok(
+        res,
+        await updateTransaction(db, uid(req), idParam(req), parseWith(updateTransactionSchema, req.body)),
+      ),
+    ),
+  );
+  router.delete(
+    "/transactions/:id",
+    asyncHandler(async (req, res) => {
+      await softDeleteTransaction(db, uid(req), idParam(req));
+      ok(res, { id: idParam(req) });
+    }),
+  );
+
+  // transfers (two linked legs, handled as one unit)
+  router.post(
+    "/transfers",
+    asyncHandler(async (req, res) => {
+      const input = parseWith(createTransferSchema, req.body);
+      const r = await createOnce(db, req, "finance.transfer.create", input, (tx) =>
+        createTransfer(tx, uid(req), input),
+      );
+      ok(res, r.body, r.status);
+    }),
+  );
+  router.patch(
+    "/transfers/:id",
+    asyncHandler(async (req, res) =>
+      ok(res, await updateTransfer(db, uid(req), idParam(req), parseWith(updateTransferSchema, req.body))),
+    ),
+  );
+  router.delete(
+    "/transfers/:id",
+    asyncHandler(async (req, res) => {
+      await deleteTransfer(db, uid(req), idParam(req));
+      ok(res, { id: idParam(req) });
+    }),
+  );
+
+  return router;
+}

@@ -43,4 +43,4 @@ Known gaps: no recurring events yet; no reminders on events (arrives with Notifi
 
 ## Not built yet (PRD modules, in planned order)
 
-1. Calendar + events (Phase 3) 2. Wellness, journal, reminders + scheduler, more dashboard widgets (Phase 5) 4. Weekly/monthly reports, data export, backup/restore, accessibility and responsive audit (Phase 6).
+1. Health & Wellness, Journal & Notes, Notifications/reminders with a server-side scheduler, more Dashboard widgets (Phase 5)  2. Analytics & Reports (weekly/monthly), data export, backup/restore, accessibility and responsive audit (Phase 6).

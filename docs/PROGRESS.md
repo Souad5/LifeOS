@@ -17,4 +17,10 @@ Delivered: categories, projects (soft delete), tasks (status flow, derived overd
 Not verified yet: the web pages against the live API in a real browser (layout, keyboard/focus). The web form offers all four rule kinds but not `until`/`count` or custom weekday selection.
 Known gaps: no scheduler for generation yet (it runs on list/create/edit; Phase 5 scheduler will call `ensureHorizon`); web lists show the first 100 tasks only (no "load more" yet); no project/category management beyond create/delete in the UI.
 
-## Next: Phase 3 – remaining: calendar, goals, habits
+## Phase 3 – Planning, slice 2: habits (done)
+
+Delivered: habits (yes/no, quantity, duration; daily / chosen weekdays / every N days), one check-in per habit per local day with corrections, skip days, adherence and streaks per docs/rules.md (unscheduled and skipped days excluded, null instead of 0% when nothing was eligible), 30-day adherence, 7-day strip; Habits page with check-in, create and delete. Tests: 10 logic + 14 API + 8 web.
+
+## Not built yet (PRD modules, in planned order)
+
+1. Goals + milestones (Phase 3)  2. Calendar + events (Phase 3)  3. Finance: accounts, transactions, transfers, budgets, savings, debts (Phase 4)  4. Wellness, journal, reminders + scheduler, dashboard (Phase 5)  5. Weekly/monthly reports, data export, backup/restore, accessibility and responsive audit (Phase 6).

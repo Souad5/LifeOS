@@ -4,6 +4,8 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useState, type ReactNode } from "react";
 import { useForm } from "react-hook-form";
 import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
+import { Label } from "@/components/ui/label";
 import { Field, Input, PasswordInput } from "@/components/ui/field";
 import { Alert } from "@/components/ui/feedback";
 import { api, ApiError, applyFieldErrors } from "@/lib/api";
@@ -15,7 +17,7 @@ function AuthLayout({ title, subtitle, children }: { title: string; subtitle: st
     <main className="mx-auto flex min-h-dvh w-full max-w-sm flex-col justify-center px-4 py-10">
       <p className="mb-6 text-lg font-semibold tracking-tight">LifeOS</p>
       <h1 className="text-2xl font-semibold tracking-tight">{title}</h1>
-      <p className="mb-6 mt-1 text-muted">{subtitle}</p>
+      <p className="mb-6 mt-1 text-muted-foreground">{subtitle}</p>
       {children}
     </main>
   );
@@ -77,10 +79,12 @@ export function LoginPage() {
             />
           )}
         </Field>
-        <label className="flex min-h-11 items-center gap-2 text-sm md:min-h-0">
-          <input type="checkbox" checked={remember} onChange={(e) => setRemember(e.target.checked)} />
-          Remember my email
-        </label>
+        <div className="flex min-h-11 items-center gap-2 md:min-h-0">
+          <Checkbox id="remember-email" checked={remember} onCheckedChange={(c) => setRemember(c === true)} />
+          <Label htmlFor="remember-email" className="font-normal">
+            Remember my email
+          </Label>
+        </div>
         <Button type="submit" className="w-full" loading={m.isPending}>
           Sign in
         </Button>

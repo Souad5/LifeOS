@@ -15,7 +15,9 @@ function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
       <nav aria-label="Main" className="flex-1 space-y-5 overflow-y-auto px-3">
         {NAV_GROUPS.map((g) => (
           <div key={g.label}>
-            <p className="px-2 pb-1 text-xs font-medium uppercase tracking-wide text-muted">{g.label}</p>
+            <p className="px-2 pb-1 text-xs font-medium uppercase tracking-wide text-muted-foreground">
+              {g.label}
+            </p>
             <ul className="space-y-0.5">
               {g.items.map(({ to, label, icon: Icon }) => (
                 <li key={to}>
@@ -26,8 +28,8 @@ function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
                       cn(
                         "flex min-h-11 items-center gap-3 rounded-(--radius-control) px-2 text-sm font-medium transition-colors md:min-h-9",
                         isActive
-                          ? "bg-accent-soft text-text"
-                          : "text-muted hover:bg-surface-muted hover:text-text",
+                          ? "bg-brand-soft text-text"
+                          : "text-muted-foreground hover:bg-surface-muted hover:text-text",
                       )
                     }
                   >
@@ -41,7 +43,7 @@ function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
         ))}
       </nav>
       <div className="border-t border-border p-3">
-        <p className="truncate px-2 pb-2 text-sm text-muted" title={user?.email}>
+        <p className="truncate px-2 pb-2 text-sm text-muted-foreground" title={user?.email}>
           {user?.displayName ?? user?.email}
         </p>
         <Button

@@ -1,7 +1,7 @@
 import type { AuthSessionState, AuthUser, Preferences } from "@lifeos/shared";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { createContext, useContext, useEffect, type ReactNode } from "react";
-import { Skeleton } from "@/components/ui/feedback";
+import { Skeleton } from "@/components/ui/skeleton";
 import { ErrorState } from "@/components/shared/page";
 import { api, setCsrfToken } from "@/lib/api";
 

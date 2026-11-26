@@ -3,7 +3,10 @@ import { Plus, Trash2 } from "lucide-react";
 import { useRef, useState } from "react";
 import { EmptyState, ErrorState, PageHeader } from "@/components/shared/page";
 import { Button } from "@/components/ui/button";
-import { Card, Skeleton } from "@/components/ui/feedback";
+import { Card, CardContent } from "@/components/ui/card";
+import { Badge } from "@/components/ui/badge";
+import { Skeleton } from "@/components/ui/skeleton";
+import { toast } from "sonner";
 import { Field, Input } from "@/components/ui/field";
 import { ApiError } from "@/lib/api";
 import { createProject, deleteProject, listProjects } from "./planning-api";
@@ -20,41 +23,50 @@ export function ProjectsPage() {
     mutationFn: () => createProject({ name }, key.current),
     onSuccess: () => {
       setName("");
+      toast.success("Project created");
       key.current = crypto.randomUUID();
       refresh();
     },
     onError: (e) => setError(e instanceof ApiError ? (e.fields?.name ?? e.message) : "Couldn't save."),
   });
-  const del = useMutation({ mutationFn: (id: string) => deleteProject(id), onSuccess: refresh });
+  const del = useMutation({
+    mutationFn: (id: string) => deleteProject(id),
+    onSuccess: () => {
+      toast.success("Project deleted");
+      refresh();
+    },
+  });
 
   return (
     <>
       <PageHeader title="Projects" description="Group related tasks into a body of work." />
       <Card className="mb-6">
-        <form
-          className="flex flex-wrap items-end gap-3"
-          onSubmit={(e) => {
-            e.preventDefault();
-            if (!name.trim()) return setError("Required");
-            setError(undefined);
-            add.mutate();
-          }}
-        >
-          <Field label="Project name" error={error} className="min-w-60 flex-1">
-            {(p) => (
-              <Input
-                {...p}
-                placeholder="e.g. Website redesign"
-                value={name}
-                onChange={(e) => setName(e.target.value)}
-                maxLength={200}
-              />
-            )}
-          </Field>
-          <Button type="submit" loading={add.isPending}>
-            <Plus className="size-4" aria-hidden /> Add project
-          </Button>
-        </form>
+        <CardContent>
+          <form
+            className="flex flex-wrap items-end gap-3"
+            onSubmit={(e) => {
+              e.preventDefault();
+              if (!name.trim()) return setError("Required");
+              setError(undefined);
+              add.mutate();
+            }}
+          >
+            <Field label="Project name" error={error} className="min-w-60 flex-1">
+              {(p) => (
+                <Input
+                  {...p}
+                  placeholder="e.g. Website redesign"
+                  value={name}
+                  onChange={(e) => setName(e.target.value)}
+                  maxLength={200}
+                />
+              )}
+            </Field>
+            <Button type="submit" loading={add.isPending}>
+              <Plus className="size-4" aria-hidden /> Add project
+            </Button>
+          </form>
+        </CardContent>
       </Card>
       {q.isPending && <Skeleton className="h-14" />}
       {q.isError && <ErrorState error={q.error} onRetry={() => void q.refetch()} />}
@@ -67,7 +79,9 @@ export function ProjectsPage() {
             <li key={p.id} className="flex items-center justify-between gap-3 px-4 py-3">
               <div>
                 <p className="font-medium">{p.name}</p>
-                <p className="text-sm capitalize text-muted">{p.status}</p>
+                <Badge variant="secondary" className="mt-1 capitalize">
+                  {p.status}
+                </Badge>
               </div>
               <Button
                 variant="ghost"

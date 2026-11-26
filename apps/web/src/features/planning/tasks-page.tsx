@@ -1,12 +1,15 @@
-import * as Dialog from "@radix-ui/react-dialog";
 import type { TaskDto, TaskScope } from "@lifeos/shared";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { AlertTriangle, Check, Pencil, Plus, RotateCcw, Trash2 } from "lucide-react";
 import { useState } from "react";
 import { EmptyState, ErrorState, PageHeader } from "@/components/shared/page";
 import { Button } from "@/components/ui/button";
-import { Alert, Skeleton } from "@/components/ui/feedback";
-import { Select } from "@/components/ui/field";
+import { Badge } from "@/components/ui/badge";
+import { Alert } from "@/components/ui/feedback";
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { SelectField } from "@/components/ui/select-field";
+import { Skeleton } from "@/components/ui/skeleton";
+import { toast } from "sonner";
 import { ConfirmDialog } from "./confirm-dialog";
 import { deleteTask, listTasks, restoreTask, transitionTask } from "./planning-api";
 import { TaskForm } from "./task-form";
@@ -16,28 +19,43 @@ const fmt = (iso: string) =>
 
 export function TasksPage() {
   const qc = useQueryClient();
-  const [status, setStatus] = useState("");
+  const [status, setStatus] = useState("all");
   const [editing, setEditing] = useState<TaskDto | "new" | null>(null);
   const [deleting, setDeleting] = useState<TaskDto | null>(null);
   const [undo, setUndo] = useState<TaskDto | null>(null);
 
   const q = useQuery({
     queryKey: ["tasks", { status }],
-    queryFn: () => listTasks({ status: status || undefined, sort: "dueAt" }),
+    queryFn: () => listTasks({ status: status === "all" ? undefined : status, sort: "dueAt" }),
   });
   const refresh = () => void qc.invalidateQueries({ queryKey: ["tasks"] });
 
   const move = useMutation({
     mutationFn: (v: { id: string; action: "complete" | "reopen" | "cancel" }) =>
       transitionTask(v.id, v.action),
-    onSuccess: refresh,
+    onSuccess: (_t, v) => {
+      toast.success(
+        v.action === "complete"
+          ? "Task completed"
+          : v.action === "reopen"
+            ? "Task reopened"
+            : "Task cancelled",
+      );
+      refresh();
+    },
+    onError: (e) => toast.error(e instanceof Error ? e.message : "Couldn't update the task"),
   });
   const del = useMutation({
     mutationFn: (v: { t: TaskDto; scope?: TaskScope }) => deleteTask(v.t.id, v.scope),
     onSuccess: (_d, v) => {
       setDeleting(null);
       setUndo(v.t);
+      toast.success(`Deleted “${v.t.title}”`);
       refresh();
+    },
+    onError: (e) => {
+      setDeleting(null);
+      toast.error(e instanceof Error ? e.message : "Couldn't delete the task");
     },
   });
   const restore = useMutation({
@@ -60,13 +78,18 @@ export function TasksPage() {
         }
       />
       <div className="mb-4 max-w-xs">
-        <Select aria-label="Filter by status" value={status} onChange={(e) => setStatus(e.target.value)}>
-          <option value="">All statuses</option>
-          <option value="todo">To do</option>
-          <option value="in_progress">In progress</option>
-          <option value="completed">Completed</option>
-          <option value="cancelled">Cancelled</option>
-        </Select>
+        <SelectField
+          aria-label="Filter by status"
+          value={status}
+          onValueChange={setStatus}
+          options={[
+            { value: "all", label: "All statuses" },
+            { value: "todo", label: "To do" },
+            { value: "in_progress", label: "In progress" },
+            { value: "completed", label: "Completed" },
+            { value: "cancelled", label: "Cancelled" },
+          ]}
+        />
       </div>
 
       {undo && (
@@ -101,22 +124,29 @@ export function TasksPage() {
                 <p
                   className={
                     t.status === "completed" || t.status === "cancelled"
-                      ? "text-muted line-through"
+                      ? "text-muted-foreground line-through"
                       : "font-medium"
                   }
                 >
                   {t.title}
                 </p>
-                <p className="flex flex-wrap items-center gap-x-3 text-sm text-muted">
-                  <span className="capitalize">{t.priority}</span>
-                  <span>{t.status.replace("_", " ")}</span>
+                <p className="flex flex-wrap items-center gap-x-3 text-sm text-muted-foreground">
+                  <Badge
+                    variant={t.priority === "urgent" || t.priority === "high" ? "default" : "secondary"}
+                    className="capitalize"
+                  >
+                    {t.priority}
+                  </Badge>
+                  <Badge variant="outline" className="capitalize">
+                    {t.status.replace("_", " ")}
+                  </Badge>
                   {t.dueAt && <span>Due {fmt(t.dueAt)}</span>}
                   {t.overdue && (
-                    <span className="inline-flex items-center gap-1 font-medium text-danger">
+                    <span className="inline-flex items-center gap-1 font-medium text-destructive">
                       <AlertTriangle className="size-3.5" aria-hidden /> Overdue
                     </span>
                   )}
-                  {t.seriesId && <span>Repeats</span>}
+                  {t.seriesId && <Badge variant="outline">Repeats</Badge>}
                 </p>
               </div>
               <div className="flex gap-1">
@@ -161,26 +191,24 @@ export function TasksPage() {
         </ul>
       )}
 
-      <Dialog.Root open={editing !== null} onOpenChange={(o) => !o && setEditing(null)}>
-        <Dialog.Portal>
-          <Dialog.Overlay className="fixed inset-0 z-40 bg-black/40" />
-          <Dialog.Content className="fixed left-1/2 top-1/2 z-50 max-h-[90dvh] w-[calc(100%-2rem)] max-w-lg -translate-x-1/2 -translate-y-1/2 overflow-y-auto rounded-(--radius-panel) border border-border bg-surface p-5 shadow-lg">
-            <Dialog.Title className="mb-1 text-lg font-semibold">
-              {editing === "new" ? "New task" : "Edit task"}
-            </Dialog.Title>
-            <Dialog.Description className="mb-4 text-sm text-muted">
-              Fields marked by a label are saved together.
-            </Dialog.Description>
-            {editing && (
-              <TaskForm
-                task={editing === "new" ? undefined : editing}
-                onSaved={() => setEditing(null)}
-                onClose={() => setEditing(null)}
-              />
-            )}
-          </Dialog.Content>
-        </Dialog.Portal>
-      </Dialog.Root>
+      <Dialog open={editing !== null} onOpenChange={(o) => !o && setEditing(null)}>
+        <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-lg">
+          <DialogHeader>
+            <DialogTitle>{editing === "new" ? "New task" : "Edit task"}</DialogTitle>
+            <DialogDescription>Fields are saved together when you press Save.</DialogDescription>
+          </DialogHeader>
+          {editing && (
+            <TaskForm
+              task={editing === "new" ? undefined : editing}
+              onSaved={() => {
+                toast.success(editing === "new" ? "Task created" : "Task updated");
+                setEditing(null);
+              }}
+              onClose={() => setEditing(null)}
+            />
+          )}
+        </DialogContent>
+      </Dialog>
 
       <ConfirmDialog
         open={deleting !== null}

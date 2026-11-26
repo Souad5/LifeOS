@@ -11,7 +11,10 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Alert } from "@/components/ui/feedback";
-import { Field, Input, Select } from "@/components/ui/field";
+import { Field, Input } from "@/components/ui/field";
+import { Label } from "@/components/ui/label";
+import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
+import { SelectField } from "@/components/ui/select-field";
 import { ApiError } from "@/lib/api";
 import { createTask, updateTask } from "./planning-api";
 
@@ -149,13 +152,12 @@ export function TaskForm({
       <div className="grid gap-4 sm:grid-cols-2">
         <Field label="Priority">
           {(p) => (
-            <Select {...p} value={priority} onChange={(e) => setPriority(e.target.value as typeof priority)}>
-              {TASK_PRIORITIES.map((v) => (
-                <option key={v} value={v}>
-                  {v[0]!.toUpperCase() + v.slice(1)}
-                </option>
-              ))}
-            </Select>
+            <SelectField
+              {...p}
+              value={priority}
+              onValueChange={(v) => setPriority(v as typeof priority)}
+              options={TASK_PRIORITIES.map((v) => ({ value: v, label: v[0]!.toUpperCase() + v.slice(1) }))}
+            />
           )}
         </Field>
         <Field label="Due" error={errors.dueAt}>
@@ -168,13 +170,12 @@ export function TaskForm({
         <div className="grid gap-4 sm:grid-cols-2">
           <Field label="Repeat">
             {(p) => (
-              <Select {...p} value={repeat} onChange={(e) => setRepeat(e.target.value as typeof repeat)}>
-                {REPEAT.map((v) => (
-                  <option key={v} value={v}>
-                    {REPEAT_LABEL[v]}
-                  </option>
-                ))}
-              </Select>
+              <SelectField
+                {...p}
+                value={repeat}
+                onValueChange={(v) => setRepeat(v as typeof repeat)}
+                options={REPEAT.map((v) => ({ value: v, label: REPEAT_LABEL[v] }))}
+              />
             )}
           </Field>
           {repeat === "every_n_days" && (
@@ -195,23 +196,22 @@ export function TaskForm({
         </div>
       )}
       {askScope && (
-        <fieldset className="space-y-2 rounded-(--radius-control) border border-border p-3">
+        <fieldset className="space-y-2 rounded-md border p-3">
           <legend className="px-1 text-sm font-medium">Apply changes to</legend>
-          {SCOPES.map((s) => (
-            <label key={s.value} className="flex min-h-11 items-center gap-2 text-sm md:min-h-0">
-              <input
-                type="radio"
-                name="scope"
-                checked={scope === s.value}
-                onChange={() => setScope(s.value)}
-              />
-              {s.label}
-            </label>
-          ))}
+          <RadioGroup value={scope} onValueChange={(v) => setScope(v as TaskScope)}>
+            {SCOPES.map((s) => (
+              <div key={s.value} className="flex min-h-11 items-center gap-2 md:min-h-0">
+                <RadioGroupItem value={s.value} id={`scope-${s.value}`} />
+                <Label htmlFor={`scope-${s.value}`} className="font-normal">
+                  {s.label}
+                </Label>
+              </div>
+            ))}
+          </RadioGroup>
         </fieldset>
       )}
       <div className="flex justify-end gap-2">
-        <Button variant="secondary" onClick={onClose}>
+        <Button variant="outline" onClick={onClose}>
           Cancel
         </Button>
         <Button type="submit" loading={save.isPending}>

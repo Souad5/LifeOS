@@ -10,12 +10,16 @@ import {
 } from "@lifeos/shared";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useMemo, useState, type ReactNode } from "react";
-import { useForm } from "react-hook-form";
+import { Controller, useForm } from "react-hook-form";
 import { z } from "zod";
 import { ErrorState, PageHeader } from "@/components/shared/page";
 import { Button } from "@/components/ui/button";
-import { Alert, Card, Skeleton } from "@/components/ui/feedback";
-import { Field, Input, PasswordInput, Select } from "@/components/ui/field";
+import { Alert } from "@/components/ui/feedback";
+import { Badge } from "@/components/ui/badge";
+import { Card, CardContent } from "@/components/ui/card";
+import { Skeleton } from "@/components/ui/skeleton";
+import { SelectField } from "@/components/ui/select-field";
+import { Field, Input, PasswordInput } from "@/components/ui/field";
 import { SESSION_KEY, useAuth } from "@/features/auth/auth-context";
 import { api, ApiError, applyFieldErrors, setCsrfToken } from "@/lib/api";
 
@@ -30,10 +34,12 @@ function Section({
 }) {
   return (
     <Card>
-      <h2 className="text-lg font-semibold">{title}</h2>
-      {description && <p className="mb-4 mt-0.5 text-sm text-muted">{description}</p>}
-      {!description && <div className="mb-4" />}
-      {children}
+      <CardContent>
+        <h2 className="text-lg font-semibold">{title}</h2>
+        {description && <p className="mb-4 mt-0.5 text-sm text-muted-foreground">{description}</p>}
+        {!description && <div className="mb-4" />}
+        {children}
+      </CardContent>
     </Card>
   );
 }
@@ -100,7 +106,6 @@ function PreferencesForm({ prefs }: { prefs: Preferences }) {
     onError: (e) => applyFieldErrors(e, form.setError),
   });
   const { errors } = form.formState;
-  const num = { setValueAs: (v: string) => Number(v) };
   return (
     <Section
       title="Appearance and regional"
@@ -113,52 +118,91 @@ function PreferencesForm({ prefs }: { prefs: Preferences }) {
       >
         <Field label="Theme" error={errors.theme?.message}>
           {(p) => (
-            <Select {...p} {...form.register("theme")}>
-              <option value="LIGHT">Light</option>
-              <option value="DARK">Dark</option>
-              <option value="SYSTEM">Match system</option>
-            </Select>
+            <Controller
+              control={form.control}
+              name="theme"
+              render={({ field }) => (
+                <SelectField
+                  {...p}
+                  value={String(field.value ?? "")}
+                  onValueChange={(v) => field.onChange(v)}
+                  options={[
+                    { value: "LIGHT", label: "Light" },
+                    { value: "DARK", label: "Dark" },
+                    { value: "SYSTEM", label: "Match system" },
+                  ]}
+                />
+              )}
+            />
           )}
         </Field>
         <Field label="Time zone" error={errors.timezone?.message}>
           {(p) => (
-            <Select {...p} {...form.register("timezone")}>
-              {zones.map((z) => (
-                <option key={z} value={z}>
-                  {z}
-                </option>
-              ))}
-            </Select>
+            <Controller
+              control={form.control}
+              name="timezone"
+              render={({ field }) => (
+                <SelectField
+                  {...p}
+                  value={String(field.value ?? "")}
+                  onValueChange={(v) => field.onChange(v)}
+                  options={zones.map((z) => ({ value: z, label: z }))}
+                />
+              )}
+            />
           )}
         </Field>
         <Field label="Date format" error={errors.dateFormat?.message}>
           {(p) => (
-            <Select {...p} {...form.register("dateFormat")}>
-              {DATE_FORMATS.map((f) => (
-                <option key={f} value={f}>
-                  {f}
-                </option>
-              ))}
-            </Select>
+            <Controller
+              control={form.control}
+              name="dateFormat"
+              render={({ field }) => (
+                <SelectField
+                  {...p}
+                  value={String(field.value ?? "")}
+                  onValueChange={(v) => field.onChange(v)}
+                  options={DATE_FORMATS.map((f) => ({ value: f, label: f }))}
+                />
+              )}
+            />
           )}
         </Field>
         <Field label="Time format" error={errors.timeFormat?.message}>
           {(p) => (
-            <Select {...p} {...form.register("timeFormat")}>
-              <option value="H12">12-hour</option>
-              <option value="H24">24-hour</option>
-            </Select>
+            <Controller
+              control={form.control}
+              name="timeFormat"
+              render={({ field }) => (
+                <SelectField
+                  {...p}
+                  value={String(field.value ?? "")}
+                  onValueChange={(v) => field.onChange(v)}
+                  options={[
+                    { value: "H12", label: "12-hour" },
+                    { value: "H24", label: "24-hour" },
+                  ]}
+                />
+              )}
+            />
           )}
         </Field>
         <Field label="Week starts on" error={errors.weekStartsOn?.message}>
           {(p) => (
-            <Select {...p} {...form.register("weekStartsOn", num)}>
-              {["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"].map((d, i) => (
-                <option key={d} value={i}>
-                  {d}
-                </option>
-              ))}
-            </Select>
+            <Controller
+              control={form.control}
+              name="weekStartsOn"
+              render={({ field }) => (
+                <SelectField
+                  {...p}
+                  value={String(field.value ?? "")}
+                  onValueChange={(v) => field.onChange(Number(v))}
+                  options={["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"].map(
+                    (d, i) => ({ value: String(i), label: d }),
+                  )}
+                />
+              )}
+            />
           )}
         </Field>
         <Field label="Currency" hint="Taka (৳). Other currencies aren't supported yet.">
@@ -266,14 +310,18 @@ function SessionsList() {
                 <p className="truncate text-sm font-medium">
                   {s.userAgent ?? "Unknown device"}
                   {s.current && (
-                    <span className="ml-2 rounded bg-accent-soft px-1.5 py-0.5 text-xs">This device</span>
+                    <Badge variant="secondary" className="ml-2">
+                      This device
+                    </Badge>
                   )}
                 </p>
-                <p className="text-xs text-muted">Last active {new Date(s.lastSeenAt).toLocaleString()}</p>
+                <p className="text-xs text-muted-foreground">
+                  Last active {new Date(s.lastSeenAt).toLocaleString()}
+                </p>
               </div>
               {!s.current && (
                 <Button
-                  variant="secondary"
+                  variant="outline"
                   size="sm"
                   loading={revoking === s.id}
                   onClick={() => revoke.mutate(s.id)}

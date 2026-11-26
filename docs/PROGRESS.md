@@ -36,6 +36,11 @@ Delivered: accounts (cash/bank/mobile wallet/other; manual opening balance, may 
 Rules chosen: net worth counts non-archived accounts + receivables − liabilities; month boundaries use the user's time zone; REFUND reduces expense totals and budget use; deleted debts leave their already-recorded cash movements in the ledger.
 Known gaps: no recurring transactions (V1.1); no CSV export or CSV import yet (Phase 6); editing a transfer or debt payment's amount from the UI (API supports transfers); savings contributions don't move account money; no multi-currency.
 
+## Today & Calendar (done)
+
+Delivered: personal events (title, start/end, location, description; timed or all-day), overlap warnings (never a rejection; back-to-back is fine; all-day events are exempt), a calendar API returning events plus task deadlines and scheduled tasks for a local-date range in the user's time zone (end-exclusive boundaries, multi-day all-day events on every covered day, cancelled/deleted tasks hidden), rescheduling a task by editing its own dates (no duplicate task). Web: Day (agenda with an Overdue list on today), Week and Month views, Previous/Next/Today navigation, deep links (`?view=&date=`), week start follows the preference, events and tasks distinguished by label and icon (not only colour), create/edit/delete events, reschedule tasks, and an Upcoming events widget on the Dashboard. Timed events are stored as UTC instants plus the creation zone; all-day events as plain dates so they never shift. Tests: 18 API, 25 date-math, 17 web.
+Known gaps: no recurring events yet; no reminders on events (arrives with Notifications); the calendar's time inputs follow your time-zone setting but the older task and finance forms still use the browser's zone; no drag-and-drop; no external calendar sync (out of MVP scope).
+
 ## Not built yet (PRD modules, in planned order)
 
 1. Calendar + events (Phase 3) 2. Wellness, journal, reminders + scheduler, more dashboard widgets (Phase 5) 4. Weekly/monthly reports, data export, backup/restore, accessibility and responsive audit (Phase 6).

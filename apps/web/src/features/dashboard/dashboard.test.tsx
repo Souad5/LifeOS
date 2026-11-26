@@ -1,4 +1,4 @@
-import type { FinanceSummaryDto, HabitDto, TaskDto } from "@lifeos/shared";
+import type { CalendarDto, EventDto, FinanceSummaryDto, HabitDto, TaskDto } from "@lifeos/shared";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { render, screen, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
@@ -69,10 +69,35 @@ const money = (over: Partial<FinanceSummaryDto> = {}): FinanceSummaryDto => ({
   ...over,
 });
 
-function mockApi(tasks: TaskDto[], habits: HabitDto[], finance: FinanceSummaryDto = money()) {
+const calendar = (events: EventDto[] = []): CalendarDto => ({
+  range: { from: "2026-11-27", to: "2026-12-03", timezone: "Asia/Dhaka", startInstant: "", endInstant: "" },
+  events,
+  tasks: [],
+});
+const evt = (over: Partial<EventDto>): EventDto => ({
+  id: crypto.randomUUID(),
+  title: "Dentist",
+  description: null,
+  location: "Dhanmondi",
+  allDay: false,
+  startsAt: "2026-11-28T04:00:00.000Z",
+  endsAt: "2026-11-28T05:00:00.000Z",
+  startDate: null,
+  endDate: null,
+  timezone: "Asia/Dhaka",
+  ...over,
+});
+
+function mockApi(
+  tasks: TaskDto[],
+  habits: HabitDto[],
+  finance: FinanceSummaryDto = money(),
+  events: EventDto[] = [],
+) {
   vi.spyOn(globalThis, "fetch").mockImplementation(async (input) => {
     const url = String(input);
     if (url.includes("/finance/summary")) return json(finance);
+    if (url.includes("/calendar")) return json(calendar(events));
     if (url.includes("/habits")) return json(habits);
     if (url.includes("overdue=true"))
       return json({ items: tasks.filter((t) => t.overdue), nextCursor: null });
@@ -141,6 +166,27 @@ describe("DashboardPage", () => {
     expect(within(card).getByText("1 budget over limit")).toBeInTheDocument();
   });
 
+  it("shows upcoming events for the next week with their day and time", async () => {
+    mockApi([], [], money(), [
+      evt({}),
+      evt({
+        title: "Eid",
+        allDay: true,
+        startsAt: null,
+        endsAt: null,
+        startDate: "2026-11-30",
+        endDate: "2026-11-30",
+        location: null,
+      }),
+    ]);
+    renderPage();
+    const card = screen.getByRole("region", { name: "Upcoming events" });
+    expect(await within(card).findByText("Dentist")).toBeInTheDocument();
+    expect(within(card).getByText(/Sat 28 Nov/)).toBeInTheDocument();
+    expect(within(card).getByText("Eid")).toBeInTheDocument();
+    expect(within(card).getByText(/All day/)).toBeInTheDocument();
+  });
+
   it("shows friendly empty states instead of zeros or fake data", async () => {
     mockApi([], []);
     renderPage();
@@ -148,6 +194,7 @@ describe("DashboardPage", () => {
     expect(screen.getByText("Nothing overdue")).toBeInTheDocument();
     expect(screen.getByText("No habits scheduled today")).toBeInTheDocument();
     expect(screen.getByText("No transactions recorded this month")).toBeInTheDocument();
+    expect(screen.getByText("No events in the next 7 days")).toBeInTheDocument();
   });
 
   it("shows an error state with retry when a widget fails", async () => {

@@ -147,6 +147,7 @@ describe("navigation", () => {
     const built = items.filter((i) => !i.soon).map((i) => i.label);
     expect(built).toEqual([
       "Dashboard",
+      "Today & Calendar",
       "Tasks & Projects",
       "Goals & Milestones",
       "Habits",

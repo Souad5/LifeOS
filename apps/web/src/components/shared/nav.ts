@@ -33,13 +33,7 @@ export const NAV_GROUPS: NavGroup[] = [
   {
     label: "Plan",
     items: [
-      {
-        to: "/calendar",
-        label: "Today & Calendar",
-        icon: CalendarDays,
-        soon: true,
-        blurb: "Daily agenda, week and month views, events and deadlines.",
-      },
+      { to: "/calendar", label: "Today & Calendar", icon: CalendarDays },
       { to: "/tasks", label: "Tasks & Projects", icon: ListChecks, also: ["/projects"] },
       { to: "/goals", label: "Goals & Milestones", icon: Target },
       { to: "/habits", label: "Habits", icon: Repeat },

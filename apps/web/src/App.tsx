@@ -7,6 +7,7 @@ import { NotFoundPage } from "@/features/errors/error-pages";
 import { DashboardPage } from "@/features/dashboard/dashboard-page";
 import { ComingSoonPage } from "@/features/errors/coming-soon";
 import { NAV_ITEMS } from "@/components/shared/nav";
+import { CalendarPage } from "@/features/calendar/calendar-page";
 import { AccountsPage } from "@/features/finance/accounts-page";
 import { BudgetsPage } from "@/features/finance/budgets-page";
 import { DebtsPage } from "@/features/finance/debts-page";
@@ -67,6 +68,7 @@ export function App() {
             ))}
             <Route path="tasks" element={<TasksPage />} />
             <Route path="projects" element={<ProjectsPage />} />
+            <Route path="calendar" element={<CalendarPage />} />
             <Route path="finance" element={<FinanceLayout />}>
               <Route index element={<OverviewPage />} />
               <Route path="transactions" element={<TransactionsPage />} />

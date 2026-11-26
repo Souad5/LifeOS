@@ -8,6 +8,9 @@ import { Badge } from "@/components/ui/badge";
 import { Card, CardAction, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useAuthOptional } from "@/features/auth/auth-context";
+import { getCalendar } from "@/features/calendar/calendar-api";
+import { time as fmtTime, shortDate } from "@/features/calendar/format";
+import { eventDates, addDays } from "@/lib/calendar";
 import { getSummary } from "@/features/finance/finance-api";
 import { listHabits } from "@/features/habits/habits-api";
 import { listTasks } from "@/features/planning/planning-api";
@@ -78,7 +81,20 @@ export function DashboardPage() {
     queryFn: () => listTasks({ overdue: true, sort: "dueAt" }),
   });
   const habitsQ = useQuery({ queryKey: ["habits"], queryFn: listHabits });
-  const month = todayIn(tz).slice(0, 7);
+  const todayDate = todayIn(tz);
+  const weekEnd = addDays(todayDate, 6);
+  const eventsQ = useQuery({
+    queryKey: ["calendar", todayDate, weekEnd],
+    queryFn: () => getCalendar(todayDate, weekEnd),
+  });
+  const upcoming = (eventsQ.data?.events ?? [])
+    .flatMap((e) =>
+      eventDates(e, tz)
+        .filter((d) => d >= todayDate && d <= weekEnd)
+        .map((d) => ({ e, d })),
+    )
+    .sort((a, b) => a.d.localeCompare(b.d) || (a.e.startsAt ?? "").localeCompare(b.e.startsAt ?? ""));
+  const month = todayDate.slice(0, 7);
   const moneyQ = useQuery({ queryKey: ["finance", "summary", month], queryFn: () => getSummary(month) });
 
   const today: TaskDto[] = (todayQ.data?.items ?? []).filter((t) => t.status !== "cancelled");
@@ -138,6 +154,32 @@ export function DashboardPage() {
                 <Badge variant="outline" className="shrink-0 gap-1 text-destructive">
                   <AlertTriangle className="size-3" aria-hidden /> Overdue
                 </Badge>
+              </li>
+            ))}
+          </ul>
+        </Widget>
+
+        <Widget
+          title="Upcoming events"
+          to="/calendar"
+          linkLabel="Calendar"
+          state={eventsQ}
+          empty={{ when: upcoming.length === 0, title: "No events in the next 7 days" }}
+        >
+          <ul className="space-y-2">
+            {upcoming.slice(0, 6).map(({ e, d }) => (
+              <li key={`${e.id}-${d}`} className="flex items-start justify-between gap-2 text-sm">
+                <span className="min-w-0">
+                  <span className="font-medium">{e.title}</span>
+                  {e.location && (
+                    <span className="block truncate text-xs text-muted-foreground">{e.location}</span>
+                  )}
+                </span>
+                <span className="shrink-0 text-right text-xs text-muted-foreground">
+                  {shortDate(d)}
+                  <br />
+                  {e.allDay ? "All day" : fmtTime(e.startsAt!, tz, true)}
+                </span>
               </li>
             ))}
           </ul>

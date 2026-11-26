@@ -233,13 +233,11 @@ describe("calendar range", () => {
   it("moving a scheduled task changes its schedule, not the task: one task, shown only on the new day", async () => {
     const u = await makeUser();
     const t = (
-      await as(app, u)
-        .post("/api/v1/tasks")
-        .send({
-          title: "Review",
-          scheduledStartAt: "2026-11-27T04:00:00.000Z",
-          scheduledEndAt: "2026-11-27T05:00:00.000Z",
-        })
+      await as(app, u).post("/api/v1/tasks").send({
+        title: "Review",
+        scheduledStartAt: "2026-11-27T04:00:00.000Z",
+        scheduledEndAt: "2026-11-27T05:00:00.000Z",
+      })
     ).body.data;
     await as(app, u)
       .patch(`/api/v1/tasks/${t.id}`)

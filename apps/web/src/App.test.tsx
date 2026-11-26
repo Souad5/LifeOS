@@ -37,6 +37,7 @@ function mockApi(session: unknown) {
       current = authed;
       return json({ ok: true });
     }
+    if (url.includes("/calendar")) return json({ range: {}, events: [], tasks: [] });
     if (url.includes("/finance/summary")) return json({ transactionCount: 0, budgets: [] });
     if (url.includes("/habits")) return json([]);
     if (url.includes("/goals")) return json({ items: [], nextCursor: null });

@@ -1,7 +1,7 @@
-import { Router } from "express";
+import { Router, type Request } from "express";
 import { createProjectSchema, listProjectsQuerySchema, updateProjectSchema } from "@lifeos/shared";
 import { createOnce } from "../../lib/create";
-import { asyncHandler, ok, parseWith } from "../../lib/http";
+import { asyncHandler, idParam, ok, parseWith } from "../../lib/http";
 import { requireAuth } from "../../middleware/auth";
 import type { AppContext } from "../../middleware/context";
 import {
@@ -17,7 +17,7 @@ import {
 export function projectRoutes(ctx: AppContext) {
   const router = Router();
   router.use(requireAuth);
-  const id = (req: { params: Record<string, unknown> }) => String(req.params.id);
+  const id = (req: Request) => idParam(req);
 
   router.get(
     "/",

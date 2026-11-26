@@ -7,6 +7,7 @@ import type { AppContext } from "./middleware/context";
 import { authRoutes, type AuthRouteOptions } from "./modules/auth/routes";
 import { categoryRoutes } from "./modules/categories/routes";
 import { projectRoutes } from "./modules/projects/routes";
+import { taskRoutes } from "./modules/tasks/routes";
 import { settingsRoutes } from "./modules/settings/routes";
 
 export function createApp(ctx: AppContext, opts: Partial<AuthRouteOptions> = {}): Express {
@@ -40,6 +41,7 @@ export function createApp(ctx: AppContext, opts: Partial<AuthRouteOptions> = {})
   api.use("/settings", settingsRoutes(ctx));
   api.use("/categories", categoryRoutes(ctx));
   api.use("/projects", projectRoutes(ctx));
+  api.use("/tasks", taskRoutes(ctx));
 
   app.use("/api/v1", api);
   app.use(notFoundHandler);

@@ -1,7 +1,7 @@
 import { Router } from "express";
 import { createCategorySchema, updateCategorySchema } from "@lifeos/shared";
 import { createOnce, isUniqueViolation } from "../../lib/create";
-import { asyncHandler, ok, parseWith } from "../../lib/http";
+import { asyncHandler, idParam, ok, parseWith } from "../../lib/http";
 import { requireAuth } from "../../middleware/auth";
 import type { AppContext } from "../../middleware/context";
 import { DUPLICATE, deleteCategory, listCategories, toCategoryDto, updateCategory } from "./service";
@@ -37,15 +37,15 @@ export function categoryRoutes(ctx: AppContext) {
     "/:id",
     asyncHandler(async (req, res) => {
       const input = parseWith(updateCategorySchema, req.body);
-      ok(res, await updateCategory(ctx.db, req.auth!.userId, String(req.params.id), input.name));
+      ok(res, await updateCategory(ctx.db, req.auth!.userId, idParam(req), input.name));
     }),
   );
 
   router.delete(
     "/:id",
     asyncHandler(async (req, res) => {
-      await deleteCategory(ctx.db, req.auth!.userId, String(req.params.id));
-      ok(res, { id: String(req.params.id) });
+      await deleteCategory(ctx.db, req.auth!.userId, idParam(req));
+      ok(res, { id: idParam(req) });
     }),
   );
 

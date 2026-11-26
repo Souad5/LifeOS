@@ -4,7 +4,6 @@ import { ChevronLeft, ChevronRight } from "lucide-react";
 import { useState } from "react";
 import { ErrorState } from "@/components/shared/page";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Progress } from "@/components/ui/progress";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useAuthOptional } from "@/features/auth/auth-context";
@@ -85,106 +84,86 @@ export function OverviewPage() {
   return (
     <div className="space-y-4">
       <MonthPicker month={month} onChange={setMonth} />
-      {q.isPending && (
-        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4" aria-busy="true">
-          {[0, 1, 2, 3].map((i) => (
-            <Skeleton key={i} className="h-24" />
-          ))}
-        </div>
-      )}
+      {q.isPending && <Skeleton className="h-16" aria-busy="true" />}
       {q.isError && <ErrorState error={q.error} onRetry={() => void q.refetch()} />}
       {q.data && (
         <>
           {q.data.transactionCount === 0 ? (
-            <p className="rounded-xl bg-muted/50 px-4 py-6 text-center text-sm text-muted-foreground">
+            <p className="border-y py-6 text-center text-sm text-muted-foreground">
               No transactions recorded this month
             </p>
           ) : (
-            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+            <dl className="grid grid-cols-3 divide-x border-y">
               {[
                 ["Income", q.data.incomeMinor],
                 ["Expenses", q.data.expensesMinor],
                 ["Net cash flow", q.data.netCashFlowMinor],
-              ].map(([label, v]) => (
-                <Card key={label as string}>
-                  <CardHeader className="pb-2">
-                    <CardTitle className="text-sm font-medium text-muted-foreground">{label}</CardTitle>
-                  </CardHeader>
-                  <CardContent className="text-2xl font-semibold">{formatMoney(v as number)}</CardContent>
-                </Card>
+              ].map(([label, v], i) => (
+                <div key={label as string} className={i === 0 ? "py-3 pr-4" : "px-4 py-3"}>
+                  <dt className="text-xs text-muted-foreground">{label}</dt>
+                  <dd className="mt-0.5 text-xl font-semibold tabular-nums">{formatMoney(v as number)}</dd>
+                </div>
               ))}
-            </div>
+            </dl>
           )}
 
-          <div className="grid gap-4 lg:grid-cols-2">
-            <Card>
-              <CardHeader>
-                <CardTitle className="text-base">Net worth</CardTitle>
-              </CardHeader>
-              <CardContent className="space-y-3">
-                <p className="text-2xl font-semibold">{formatMoney(q.data.netWorthMinor)}</p>
-                <p className="text-xs text-muted-foreground">
-                  Accounts {formatMoney(q.data.assetsMinor)} + owed to you{" "}
-                  {formatMoney(q.data.receivablesMinor)} − you owe {formatMoney(q.data.liabilitiesMinor)}.
-                  Transfers between your accounts don't change it.
+          <div className="grid gap-x-12 gap-y-8 lg:grid-cols-2">
+            <section aria-label="Accounts and net worth">
+              <h2 className="mb-2 text-sm font-semibold">Net worth</h2>
+              <p className="text-xl font-semibold tabular-nums">{formatMoney(q.data.netWorthMinor)}</p>
+              <p className="mt-1 text-xs text-muted-foreground">
+                Accounts {formatMoney(q.data.assetsMinor)} + owed to you{" "}
+                {formatMoney(q.data.receivablesMinor)} − you owe {formatMoney(q.data.liabilitiesMinor)}.
+                Transfers between your accounts don't change it.
+              </p>
+              <ul className="mt-3 divide-y border-y text-sm">
+                {q.data.accounts.map((a) => (
+                  <li key={a.id} className="flex justify-between py-2">
+                    <span>{a.name}</span>
+                    <span className="font-medium tabular-nums">{formatMoney(a.balanceMinor)}</span>
+                  </li>
+                ))}
+              </ul>
+            </section>
+
+            <section aria-label="Budgets">
+              <h2 className="mb-2 text-sm font-semibold">Budgets</h2>
+              {q.data.budgets.length === 0 ? (
+                <p className="text-sm text-muted-foreground">
+                  No budgets for this month. Set them on the Budgets tab.
                 </p>
-                <ul className="divide-y text-sm">
-                  {q.data.accounts.map((a) => (
-                    <li key={a.id} className="flex justify-between py-1.5">
-                      <span>{a.name}</span>
-                      <span className="font-medium">{formatMoney(a.balanceMinor)}</span>
-                    </li>
+              ) : (
+                <ul className="space-y-4">
+                  {q.data.budgets.map((b) => (
+                    <BudgetBar key={b.categoryId} line={b} name={catName(b.categoryId)} />
                   ))}
                 </ul>
-              </CardContent>
-            </Card>
-
-            <Card>
-              <CardHeader>
-                <CardTitle className="text-base">Budgets</CardTitle>
-              </CardHeader>
-              <CardContent className="space-y-3">
-                {q.data.budgets.length === 0 ? (
-                  <p className="text-sm text-muted-foreground">
-                    No budgets for this month. Set them on the Budgets tab.
-                  </p>
-                ) : (
-                  <ul className="space-y-4">
-                    {q.data.budgets.map((b) => (
-                      <BudgetBar key={b.categoryId} line={b} name={catName(b.categoryId)} />
-                    ))}
-                  </ul>
-                )}
-                {q.data.unbudgetedSpendMinor !== 0 && (
-                  <p className="border-t pt-3 text-sm text-muted-foreground">
-                    Unbudgeted spending:{" "}
-                    <strong className="font-medium text-foreground">
-                      {formatMoney(q.data.unbudgetedSpendMinor)}
-                    </strong>
-                  </p>
-                )}
-              </CardContent>
-            </Card>
+              )}
+              {q.data.unbudgetedSpendMinor !== 0 && (
+                <p className="mt-4 border-t pt-3 text-sm text-muted-foreground">
+                  Unbudgeted spending:{" "}
+                  <strong className="font-medium text-foreground">
+                    {formatMoney(q.data.unbudgetedSpendMinor)}
+                  </strong>
+                </p>
+              )}
+            </section>
           </div>
 
           {q.data.expensesByCategory.length > 0 && (
-            <Card>
-              <CardHeader>
-                <CardTitle className="text-base">Spending by category</CardTitle>
-              </CardHeader>
-              <CardContent>
-                <ul className="divide-y text-sm">
-                  {[...q.data.expensesByCategory]
-                    .sort((a, b) => b.amountMinor - a.amountMinor)
-                    .map((c) => (
-                      <li key={c.categoryId ?? "none"} className="flex justify-between py-1.5">
-                        <span>{catName(c.categoryId)}</span>
-                        <span className="font-medium">{formatMoney(c.amountMinor)}</span>
-                      </li>
-                    ))}
-                </ul>
-              </CardContent>
-            </Card>
+            <section aria-label="Spending by category">
+              <h2 className="mb-2 text-sm font-semibold">Spending by category</h2>
+              <ul className="divide-y border-y text-sm">
+                {[...q.data.expensesByCategory]
+                  .sort((a, b) => b.amountMinor - a.amountMinor)
+                  .map((c) => (
+                    <li key={c.categoryId ?? "none"} className="flex justify-between py-2">
+                      <span>{catName(c.categoryId)}</span>
+                      <span className="font-medium tabular-nums">{formatMoney(c.amountMinor)}</span>
+                    </li>
+                  ))}
+              </ul>
+            </section>
           )}
         </>
       )}

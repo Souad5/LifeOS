@@ -16,7 +16,6 @@ import { ErrorState, PageHeader } from "@/components/shared/page";
 import { Button } from "@/components/ui/button";
 import { Alert } from "@/components/ui/feedback";
 import { Badge } from "@/components/ui/badge";
-import { Card, CardContent } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { SelectField } from "@/components/ui/select-field";
 import { Field, Input, PasswordInput } from "@/components/ui/field";
@@ -33,14 +32,13 @@ function Section({
   children: ReactNode;
 }) {
   return (
-    <Card>
-      <CardContent>
-        <h2 className="text-lg font-semibold">{title}</h2>
-        {description && <p className="mb-4 mt-0.5 text-sm text-muted-foreground">{description}</p>}
-        {!description && <div className="mb-4" />}
-        {children}
-      </CardContent>
-    </Card>
+    <section className="grid gap-x-10 gap-y-4 border-t py-8 first:border-t-0 first:pt-0 lg:grid-cols-[14rem_minmax(0,1fr)]">
+      <div>
+        <h2 className="text-sm font-semibold">{title}</h2>
+        {description && <p className="mt-1 text-xs text-muted-foreground">{description}</p>}
+      </div>
+      <div>{children}</div>
+    </section>
   );
 }
 

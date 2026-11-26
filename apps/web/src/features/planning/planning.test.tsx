@@ -78,7 +78,8 @@ describe("TasksPage", () => {
       return json({ items: [task()], nextCursor: null });
     });
     wrap(<TasksPage />);
-    await userEvent.click(await screen.findByRole("button", { name: "Delete Pay rent" }));
+    await userEvent.click(await screen.findByRole("button", { name: "More actions for Pay rent" }));
+    await userEvent.click(await screen.findByRole("menuitem", { name: "Delete" }));
     const dialog = await screen.findByRole("alertdialog");
     expect(f.mock.calls.some(([, i]) => i?.method === "DELETE")).toBe(false);
     await userEvent.click(within(dialog).getByRole("button", { name: "Delete" }));

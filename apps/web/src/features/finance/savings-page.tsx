@@ -5,6 +5,7 @@ import { useState } from "react";
 import { toast } from "sonner";
 import { EmptyState, ErrorState } from "@/components/shared/page";
 import { Button } from "@/components/ui/button";
+import { RowMenu } from "@/components/shared/row-menu";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Alert } from "@/components/ui/feedback";
 import { Field, Input } from "@/components/ui/field";
@@ -167,14 +168,12 @@ export function SavingsPage() {
                   >
                     Add money
                   </Button>
-                  <Button
-                    size="icon"
-                    variant="ghost"
-                    aria-label={`Delete ${g.name}`}
-                    onClick={() => setDeleting(g)}
-                  >
-                    <Trash2 aria-hidden />
-                  </Button>
+                  <RowMenu
+                    label={g.name}
+                    actions={[
+                      { label: "Delete", icon: Trash2, destructive: true, onSelect: () => setDeleting(g) },
+                    ]}
+                  />
                 </div>
               </div>
               <Progress

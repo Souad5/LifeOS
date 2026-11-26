@@ -4,8 +4,8 @@ import { Plus, Trash2 } from "lucide-react";
 import { useRef, useState } from "react";
 import { EmptyState, ErrorState, PageHeader } from "@/components/shared/page";
 import { Button } from "@/components/ui/button";
+import { RowMenu } from "@/components/shared/row-menu";
 import { Card, CardContent } from "@/components/ui/card";
-import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
 import { toast } from "sonner";
 import { Field, Input } from "@/components/ui/field";
@@ -81,18 +81,14 @@ export function ProjectsPage() {
             <li key={p.id} className="flex items-center justify-between gap-3 py-3">
               <div>
                 <p className="font-medium">{p.name}</p>
-                <Badge variant="secondary" className="mt-1 capitalize">
-                  {p.status}
-                </Badge>
+                <p className="text-xs capitalize text-muted-foreground">{p.status}</p>
               </div>
-              <Button
-                variant="ghost"
-                size="icon"
-                aria-label={`Delete ${p.name}`}
-                onClick={() => del.mutate(p.id)}
-              >
-                <Trash2 className="size-4" aria-hidden />
-              </Button>
+              <RowMenu
+                label={p.name}
+                actions={[
+                  { label: "Delete", icon: Trash2, destructive: true, onSelect: () => del.mutate(p.id) },
+                ]}
+              />
             </li>
           ))}
         </ul>

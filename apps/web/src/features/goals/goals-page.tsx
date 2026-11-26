@@ -4,8 +4,8 @@ import { CalendarClock, Plus, Settings2, Trash2 } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
 import { EmptyState, ErrorState, PageHeader } from "@/components/shared/page";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { RowMenu } from "@/components/shared/row-menu";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Progress } from "@/components/ui/progress";
 import { SelectField } from "@/components/ui/select-field";
@@ -99,17 +99,15 @@ export function GoalsPage() {
                 <div className="flex flex-wrap items-start justify-between gap-2">
                   <div className="min-w-0 space-y-1.5">
                     <p className="font-medium">{g.title}</p>
-                    <div className="flex flex-wrap items-center gap-1.5">
-                      <Badge variant="secondary">
+                    <p className="flex flex-wrap items-center gap-x-3 text-xs text-muted-foreground">
+                      <span>
                         {g.category === "custom"
                           ? (g.customCategory ?? "Custom")
                           : CATEGORY_LABEL[g.category]}
-                      </Badge>
-                      <Badge variant="outline">{STATUS_LABEL[g.status]}</Badge>
-                      <Badge variant="outline" className="capitalize">
-                        {g.priority}
-                      </Badge>
-                    </div>
+                      </span>
+                      <span>{STATUS_LABEL[g.status]}</span>
+                      <span className="capitalize">{g.priority} priority</span>
+                    </p>
                   </div>
                   <div className="flex gap-1">
                     <Button
@@ -120,14 +118,12 @@ export function GoalsPage() {
                     >
                       <Settings2 aria-hidden /> Manage
                     </Button>
-                    <Button
-                      variant="ghost"
-                      size="icon"
-                      aria-label={`Delete ${g.title}`}
-                      onClick={() => setDeleting(g)}
-                    >
-                      <Trash2 aria-hidden />
-                    </Button>
+                    <RowMenu
+                      label={g.title}
+                      actions={[
+                        { label: "Delete", icon: Trash2, destructive: true, onSelect: () => setDeleting(g) },
+                      ]}
+                    />
                   </div>
                 </div>
 

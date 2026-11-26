@@ -4,8 +4,8 @@ import { Plus, Trash2, Undo2 } from "lucide-react";
 import { useRef, useState } from "react";
 import { toast } from "sonner";
 import { EmptyState, ErrorState } from "@/components/shared/page";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { RowMenu } from "@/components/shared/row-menu";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Alert } from "@/components/ui/feedback";
 import { Field, Input } from "@/components/ui/field";
@@ -247,12 +247,10 @@ export function DebtsPage() {
                 <div>
                   <p className="font-medium">{d.counterparty}</p>
                   <div className="mt-1 flex flex-wrap items-center gap-1.5">
-                    <Badge variant={d.direction === "owe" ? "outline" : "secondary"}>
+                    <span className="font-medium text-foreground">
                       {d.direction === "owe" ? "You owe" : "Owes you"}
-                    </Badge>
-                    <Badge variant="outline" className="capitalize">
-                      {d.status}
-                    </Badge>
+                    </span>
+                    <span className="capitalize">{d.status}</span>
                     {d.dueDate && <span className="text-xs text-muted-foreground">due {d.dueDate}</span>}
                   </div>
                 </div>
@@ -295,25 +293,27 @@ export function DebtsPage() {
                     Record payment
                   </Button>
                 )}
-                {d.status !== "settled" && (
-                  <Button
-                    size="sm"
-                    variant="outline"
-                    aria-label={`${d.status === "cancelled" ? "Reopen" : "Cancel"} ${d.counterparty}`}
-                    loading={cancel.isPending}
-                    onClick={() => cancel.mutate(d)}
-                  >
-                    {d.status === "cancelled" ? "Reopen" : "Cancel debt"}
-                  </Button>
-                )}
-                <Button
-                  size="icon"
-                  variant="ghost"
-                  aria-label={`Delete ${d.counterparty}`}
-                  onClick={() => setDeleting(d)}
-                >
-                  <Trash2 aria-hidden />
-                </Button>
+                <RowMenu
+                  label={d.counterparty}
+                  actions={[
+                    ...(d.status === "settled"
+                      ? []
+                      : [
+                          {
+                            label: d.status === "cancelled" ? "Reopen" : "Cancel debt",
+                            icon: Undo2,
+                            onSelect: () => cancel.mutate(d),
+                          },
+                        ]),
+                    {
+                      label: "Delete",
+                      icon: Trash2,
+                      destructive: true,
+                      separated: d.status !== "settled",
+                      onSelect: () => setDeleting(d),
+                    },
+                  ]}
+                />
               </div>
             </li>
           ))}

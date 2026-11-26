@@ -6,6 +6,7 @@ import { toast } from "sonner";
 import { EmptyState, ErrorState, PageHeader } from "@/components/shared/page";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { RowMenu } from "@/components/shared/row-menu";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/field";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -202,11 +203,11 @@ export function HabitsPage() {
               <div className="min-w-0 space-y-2">
                 <div className="flex flex-wrap items-center gap-2">
                   <p className="font-medium">{h.title}</p>
-                  <Badge variant="outline">{scheduleLabel(h)}</Badge>
+                  <span className="text-xs text-muted-foreground">{scheduleLabel(h)}</span>
                   {h.targetValue && (
-                    <Badge variant="secondary">
+                    <span className="text-xs text-muted-foreground">
                       Goal {h.targetValue} {h.unit ?? ""}
-                    </Badge>
+                    </span>
                   )}
                 </div>
                 <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-muted-foreground">
@@ -226,14 +227,12 @@ export function HabitsPage() {
               </div>
               <div className="flex flex-wrap items-center gap-2 md:justify-end">
                 <CheckIn key={`${h.id}-${h.todayLog?.status ?? "none"}`} h={h} />
-                <Button
-                  variant="ghost"
-                  size="icon"
-                  aria-label={`Delete ${h.title}`}
-                  onClick={() => setDeleting(h)}
-                >
-                  <Trash2 aria-hidden />
-                </Button>
+                <RowMenu
+                  label={h.title}
+                  actions={[
+                    { label: "Delete", icon: Trash2, destructive: true, onSelect: () => setDeleting(h) },
+                  ]}
+                />
               </div>
             </li>
           ))}

@@ -1,12 +1,13 @@
 import type { TaskDto, TaskScope } from "@lifeos/shared";
 import { PlanTabs } from "./plan-tabs";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { AlertTriangle, Check, Pencil, RotateCcw, Trash2 } from "lucide-react";
+import { AlertTriangle, Ban, Pencil, RotateCcw, Trash2 } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { EmptyState, ErrorState, PageHeader } from "@/components/shared/page";
 import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
+import { Checkbox } from "@/components/ui/checkbox";
+import { RowMenu } from "@/components/shared/row-menu";
 import { Alert } from "@/components/ui/feedback";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { SelectField } from "@/components/ui/select-field";
@@ -129,7 +130,16 @@ export function TasksPage() {
       {q.data && q.data.items.length > 0 && (
         <ul className="divide-y border-y">
           {q.data.items.map((t) => (
-            <li key={t.id} className="flex flex-wrap items-center gap-3 py-3">
+            <li key={t.id} className="flex items-start gap-3 py-3">
+              <Checkbox
+                className="mt-0.5"
+                checked={t.status === "completed"}
+                aria-label={t.status === "completed" ? `Reopen ${t.title}` : `Complete ${t.title}`}
+                disabled={t.status === "cancelled"}
+                onCheckedChange={() =>
+                  move.mutate({ id: t.id, action: t.status === "completed" ? "reopen" : "complete" })
+                }
+              />
               <div className="min-w-0 flex-1">
                 <p
                   className={
@@ -140,62 +150,51 @@ export function TasksPage() {
                 >
                   {t.title}
                 </p>
-                <p className="flex flex-wrap items-center gap-x-3 text-sm text-muted-foreground">
-                  <Badge
-                    variant={t.priority === "urgent" || t.priority === "high" ? "default" : "secondary"}
-                    className="capitalize"
-                  >
-                    {t.priority}
-                  </Badge>
-                  <Badge variant="outline" className="capitalize">
-                    {t.status.replace("_", " ")}
-                  </Badge>
+                <p className="mt-0.5 flex flex-wrap items-center gap-x-3 text-xs text-muted-foreground">
                   {t.dueAt && <span>Due {fmt(t.dueAt)}</span>}
                   {t.overdue && (
                     <span className="inline-flex items-center gap-1 font-medium text-destructive">
-                      <AlertTriangle className="size-3.5" aria-hidden /> Overdue
+                      <AlertTriangle className="size-3" aria-hidden /> Overdue
                     </span>
                   )}
-                  {t.seriesId && <Badge variant="outline">Repeats</Badge>}
+                  {(t.priority === "urgent" || t.priority === "high") && (
+                    <span className="font-medium capitalize text-foreground">{t.priority} priority</span>
+                  )}
+                  {t.status === "in_progress" && <span>In progress</span>}
+                  {t.status === "cancelled" && <span>Cancelled</span>}
+                  {t.seriesId && <span>Repeats</span>}
                 </p>
               </div>
-              <div className="flex gap-1">
-                {t.status === "completed" || t.status === "cancelled" ? (
-                  <Button
-                    variant="ghost"
-                    size="icon"
-                    aria-label={`Reopen ${t.title}`}
-                    onClick={() => move.mutate({ id: t.id, action: "reopen" })}
-                  >
-                    <RotateCcw className="size-4" aria-hidden />
-                  </Button>
-                ) : (
-                  <Button
-                    variant="ghost"
-                    size="icon"
-                    aria-label={`Complete ${t.title}`}
-                    onClick={() => move.mutate({ id: t.id, action: "complete" })}
-                  >
-                    <Check className="size-4" aria-hidden />
-                  </Button>
-                )}
-                <Button
-                  variant="ghost"
-                  size="icon"
-                  aria-label={`Edit ${t.title}`}
-                  onClick={() => setEditing(t)}
-                >
-                  <Pencil className="size-4" aria-hidden />
-                </Button>
-                <Button
-                  variant="ghost"
-                  size="icon"
-                  aria-label={`Delete ${t.title}`}
-                  onClick={() => setDeleting(t)}
-                >
-                  <Trash2 className="size-4" aria-hidden />
-                </Button>
-              </div>
+              <RowMenu
+                label={t.title}
+                actions={[
+                  { label: "Edit", icon: Pencil, onSelect: () => setEditing(t) },
+                  ...(t.status === "cancelled"
+                    ? [
+                        {
+                          label: "Reopen",
+                          icon: RotateCcw,
+                          onSelect: () => move.mutate({ id: t.id, action: "reopen" }),
+                        },
+                      ]
+                    : t.status === "completed"
+                      ? []
+                      : [
+                          {
+                            label: "Cancel task",
+                            icon: Ban,
+                            onSelect: () => move.mutate({ id: t.id, action: "cancel" }),
+                          },
+                        ]),
+                  {
+                    label: "Delete",
+                    icon: Trash2,
+                    destructive: true,
+                    separated: true,
+                    onSelect: () => setDeleting(t),
+                  },
+                ]}
+              />
             </li>
           ))}
         </ul>

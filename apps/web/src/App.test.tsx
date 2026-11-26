@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { render, screen, waitFor } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter, useLocation } from "react-router-dom";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -31,6 +31,7 @@ function mockApi(session: unknown) {
   let current = session;
   vi.spyOn(globalThis, "fetch").mockImplementation(async (input) => {
     const url = String(input);
+    if (url.includes("/auth/sessions")) return json([]);
     if (url.includes("/auth/session")) return json(current);
     if (url.includes("/auth/login")) {
       current = authed;
@@ -150,5 +151,50 @@ describe("error pages", () => {
     boom = false;
     await userEvent.click(screen.getByRole("button", { name: "Try again" }));
     await waitFor(() => expect(screen.getByText("All good")).toBeInTheDocument());
+  });
+});
+
+describe("navbar and sidebar", () => {
+  const calls = () =>
+    (globalThis.fetch as unknown as { mock: { calls: [string, RequestInit?][] } }).mock.calls;
+
+  it("shows a top navbar with the current page title next to the sidebar navigation", async () => {
+    mockApi(authed);
+    renderAt("/projects");
+    const banner = (await screen.findAllByRole("banner"))[0]!;
+    expect(within(banner).getByText("Projects")).toBeInTheDocument();
+    const side = screen.getByRole("navigation", { name: "Main" });
+    expect(within(side).getByRole("link", { name: "Tasks" })).toHaveAttribute("href", "/tasks");
+    expect(within(side).getByRole("link", { name: "Projects" })).toHaveAttribute("aria-current", "page");
+  });
+
+  it("user menu shows the account, links to Settings, and signs out", async () => {
+    mockApi(authed);
+    renderAt("/tasks");
+    await userEvent.click(await screen.findByRole("button", { name: "Account menu" }));
+    expect(await screen.findByText("me@example.test")).toBeInTheDocument();
+    expect(screen.getByRole("menuitem", { name: "Settings" })).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("menuitem", { name: "Sign out" }));
+    await waitFor(() =>
+      expect(calls().some(([u, i]) => u.includes("/auth/logout") && i?.method === "POST")).toBe(true),
+    );
+  });
+
+  it("quick-add button opens the new task form from any page", async () => {
+    mockApi(authed);
+    renderAt("/settings");
+    await userEvent.click(await screen.findByRole("button", { name: "New task" }));
+    expect(await screen.findByRole("dialog", { name: "New task" })).toBeInTheDocument();
+    expect(where()).toBe("/tasks");
+  });
+
+  it("theme toggle switches to dark through the settings API", async () => {
+    mockApi(authed);
+    renderAt("/tasks");
+    await userEvent.click(await screen.findByRole("button", { name: "Switch to dark theme" }));
+    await waitFor(() => {
+      const patch = calls().find(([u, i]) => u.includes("/settings") && i?.method === "PATCH");
+      expect(patch && JSON.parse(String(patch[1]!.body))).toEqual({ theme: "DARK" });
+    });
   });
 });

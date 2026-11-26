@@ -1,7 +1,8 @@
 import type { TaskDto, TaskScope } from "@lifeos/shared";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { AlertTriangle, Check, Pencil, Plus, RotateCcw, Trash2 } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { useSearchParams } from "react-router-dom";
 import { EmptyState, ErrorState, PageHeader } from "@/components/shared/page";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -19,6 +20,7 @@ const fmt = (iso: string) =>
 
 export function TasksPage() {
   const qc = useQueryClient();
+  const [params, setParams] = useSearchParams();
   const [status, setStatus] = useState("all");
   const [editing, setEditing] = useState<TaskDto | "new" | null>(null);
   const [deleting, setDeleting] = useState<TaskDto | null>(null);
@@ -28,6 +30,13 @@ export function TasksPage() {
     queryKey: ["tasks", { status }],
     queryFn: () => listTasks({ status: status === "all" ? undefined : status, sort: "dueAt" }),
   });
+  // The navbar's quick-add button links here with ?new=1; open the form once, then tidy the URL.
+  useEffect(() => {
+    if (params.get("new") === "1") {
+      setEditing("new");
+      setParams({}, { replace: true });
+    }
+  }, [params, setParams]);
   const refresh = () => void qc.invalidateQueries({ queryKey: ["tasks"] });
 
   const move = useMutation({

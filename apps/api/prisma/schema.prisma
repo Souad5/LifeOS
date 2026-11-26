@@ -33,6 +33,8 @@ model User {
   projects        Project[]
   taskSeries      TaskSeries[]
   tasks           Task[]
+  habits          Habit[]
+  habitLogs       HabitLog[]
 
   @@map("users")
 }
@@ -193,4 +195,65 @@ model Task {
   @@index([userId, projectId])
   @@index([userId, deletedAt])
   @@map("tasks")
+}
+
+enum HabitTracking {
+  YES_NO
+  QUANTITY
+  DURATION
+}
+
+enum HabitStatus {
+  ACTIVE
+  PAUSED
+  ARCHIVED
+}
+
+enum HabitLogStatus {
+  COMPLETED
+  SKIPPED
+  INCOMPLETE
+}
+
+model Habit {
+  id           String        @id @default(uuid()) @db.Uuid
+  userId       String        @map("user_id") @db.Uuid
+  title        String
+  description  String?
+  trackingType HabitTracking @default(YES_NO) @map("tracking_type")
+  targetValue  Int?          @map("target_value")
+  unit         String?
+  schedule     Json
+  startDate    DateTime      @map("start_date") @db.Date
+  endDate      DateTime?     @map("end_date") @db.Date
+  status       HabitStatus   @default(ACTIVE)
+  deletedAt    DateTime?     @map("deleted_at") @db.Timestamptz
+  createdAt    DateTime      @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt    DateTime      @updatedAt @map("updated_at") @db.Timestamptz
+
+  user User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  logs HabitLog[]
+
+  @@index([userId, deletedAt])
+  @@map("habits")
+}
+
+model HabitLog {
+  id          String         @id @default(uuid()) @db.Uuid
+  habitId     String         @map("habit_id") @db.Uuid
+  userId      String         @map("user_id") @db.Uuid
+  localDate   DateTime       @map("local_date") @db.Date
+  status      HabitLogStatus
+  value       Int?
+  note        String?
+  completedAt DateTime?      @map("completed_at") @db.Timestamptz
+  createdAt   DateTime       @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt   DateTime       @updatedAt @map("updated_at") @db.Timestamptz
+
+  habit Habit @relation(fields: [habitId], references: [id], onDelete: Cascade)
+  user  User  @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([habitId, localDate])
+  @@index([userId, localDate])
+  @@map("habit_logs")
 }

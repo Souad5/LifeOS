@@ -18,7 +18,7 @@ export const buildApp = (opts?: Parameters<typeof createApp>[1]) =>
 
 export async function resetDb() {
   await db.$executeRawUnsafe(
-    'TRUNCATE TABLE "tasks","task_series","projects","categories","idempotency_keys","sessions","user_preferences","users" RESTART IDENTITY CASCADE',
+    'TRUNCATE TABLE "habit_logs","habits","tasks","task_series","projects","categories","idempotency_keys","sessions","user_preferences","users" RESTART IDENTITY CASCADE',
   );
 }
 
@@ -41,5 +41,6 @@ export function as(app: ReturnType<typeof buildApp>, u: { cookie: string; csrf: 
     post: (url: string) => wrap(request(app).post(url)),
     patch: (url: string) => wrap(request(app).patch(url)),
     delete: (url: string) => wrap(request(app).delete(url)),
+    put: (url: string) => wrap(request(app).put(url)),
   };
 }

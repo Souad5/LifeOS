@@ -1,6 +1,6 @@
 import type { TaskDto, TaskScope } from "@lifeos/shared";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { AlertTriangle, Check, Pencil, Plus, RotateCcw, Trash2 } from "lucide-react";
+import { AlertTriangle, Check, Pencil, RotateCcw, Trash2 } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { EmptyState, ErrorState, PageHeader } from "@/components/shared/page";

@@ -207,6 +207,10 @@ export function listWhere(userId: string, q: ListTasksQuery, now: Date): Prisma.
         : { OR: [{ status: { notIn: [...OPEN] } }, { dueAt: null }, { dueAt: { gte: now } }] },
     );
   }
+  if (q.horizonDays) {
+    const cutoff = new Date(now.getTime() + q.horizonDays * 86_400_000);
+    and.push({ OR: [{ seriesId: null }, { dueAt: { lte: cutoff } }] });
+  }
   if (q.q) {
     and.push({
       OR: [

@@ -134,6 +134,8 @@ describe("DashboardPage", () => {
     expect(await within(today).findByText("Pay rent")).toBeInTheDocument();
     const overdue = screen.getByRole("region", { name: "Overdue" });
     expect(await within(overdue).findByText("Call bank")).toBeInTheDocument();
+    expect(within(overdue).getAllByText("Overdue")).toHaveLength(1); // only the section title; rows show the due date
+    expect(within(overdue).getByText(/Due Nov 20/)).toBeInTheDocument();
     const habits = screen.getByRole("region", { name: "Habits today" });
     expect(await within(habits).findByText("1 of 2 done")).toBeInTheDocument(); // Gym is not scheduled today
   });

@@ -36,6 +36,9 @@ const TYPE_FILTER = [
   { value: "debt_payment", label: "Debt payments" },
 ];
 
+const shortDay = (iso: string) =>
+  new Date(iso).toLocaleDateString(undefined, { day: "numeric", month: "short" });
+
 export function TransactionsPage() {
   const qc = useQueryClient();
   const accounts = useAccounts();
@@ -80,7 +83,7 @@ export function TransactionsPage() {
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center gap-2">
-        <div className="w-44">
+        <div className="w-[calc(50%-0.25rem)] sm:w-44">
           <SelectField
             aria-label="Filter by account"
             value={accountId}
@@ -91,7 +94,7 @@ export function TransactionsPage() {
             ]}
           />
         </div>
-        <div className="w-44">
+        <div className="w-[calc(50%-0.25rem)] sm:w-44">
           <SelectField
             aria-label="Filter by type"
             value={type}
@@ -135,7 +138,7 @@ export function TransactionsPage() {
         <Table>
           <TableHeader>
             <TableRow>
-              <TableHead className="w-28">Date</TableHead>
+              <TableHead className="hidden w-28 md:table-cell">Date</TableHead>
               <TableHead>Description</TableHead>
               <TableHead className="hidden md:table-cell">Account</TableHead>
               <TableHead className="text-right">Amount</TableHead>
@@ -167,14 +170,16 @@ export function TransactionsPage() {
                 .join(" · ");
               return (
                 <TableRow key={t.id}>
-                  <TableCell className="whitespace-nowrap text-muted-foreground">
+                  <TableCell className="hidden whitespace-nowrap text-muted-foreground md:table-cell">
                     {new Date(t.occurredAt).toLocaleDateString(undefined, { day: "numeric", month: "short" })}
                   </TableCell>
                   <TableCell className="max-w-0">
                     <p className="truncate font-medium">{label(t)}</p>
                     <p className="truncate text-xs text-muted-foreground">
                       <span className="md:hidden">
-                        {[acctName(t.accountId), secondary].filter(Boolean).join(" · ")}
+                        {[shortDay(t.occurredAt), acctName(t.accountId), secondary]
+                          .filter(Boolean)
+                          .join(" · ")}
                       </span>
                       <span className="hidden md:inline">{secondary}</span>
                     </p>
@@ -183,7 +188,7 @@ export function TransactionsPage() {
                     {acctName(t.accountId)}
                   </TableCell>
                   <TableCell
-                    className={`text-right font-medium tabular-nums ${OUT.has(t.type) ? "" : "text-success"}`}
+                    className={`text-right font-medium tabular-nums ${t.type === "income" || t.type === "refund" ? "text-success" : ""}`}
                   >
                     {OUT.has(t.type) ? "-" : "+"}
                     {formatMoney(t.amountMinor)}

@@ -125,6 +125,8 @@ export const listTasksQuerySchema = z.object({
   goalId: uuid.optional(),
   dueFrom: isoInstant.optional(),
   dueTo: isoInstant.optional(),
+  /** Hide recurring occurrences due more than this many days from now (one-off tasks are never hidden). */
+  horizonDays: z.coerce.number().int().min(1).max(365).optional(),
   overdue: z
     .enum(["true", "false"])
     .transform((v) => v === "true")

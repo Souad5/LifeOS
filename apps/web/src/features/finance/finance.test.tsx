@@ -150,6 +150,30 @@ describe("OverviewPage", () => {
     expect(screen.getByText("৳80.00 left")).toBeInTheDocument();
   });
 
+  it("says 'At limit' (not 'Over budget by ৳0.00') when spending exactly matches the budget", async () => {
+    route({
+      "/finance/summary": () =>
+        json(
+          summary({
+            budgets: [
+              {
+                categoryId: FOOD.id,
+                limitMinor: 10000,
+                spentMinor: 10000,
+                remainingMinor: 0,
+                percentUsed: 1,
+                state: "over",
+              },
+            ],
+          }),
+        ),
+      "/finance/categories": () => json([FOOD]),
+    });
+    wrap(<OverviewPage />);
+    expect(await screen.findByText("At limit")).toBeInTheDocument();
+    expect(screen.queryByText(/Over budget by/)).not.toBeInTheDocument();
+  });
+
   it("shows an error state with retry", async () => {
     let summaryCalls = 0;
     route({

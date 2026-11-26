@@ -15,7 +15,10 @@ export function FinanceLayout() {
   return (
     <>
       <PageHeader title="Finance" />
-      <nav aria-label="Finance sections" className="mb-5 flex gap-1 overflow-x-auto border-b">
+      <nav
+        aria-label="Finance sections"
+        className="mb-5 flex gap-1 overflow-x-auto overflow-y-hidden border-b"
+      >
         {TABS.map((t) => (
           <NavLink
             key={t.to}

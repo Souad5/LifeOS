@@ -41,7 +41,7 @@ export function ProjectsPage() {
   return (
     <>
       <PlanTabs />
-      <PageHeader title="Projects" />
+      <PageHeader srOnlyTitle title="Projects" />
       <Card className="mb-6">
         <CardContent>
           <form

@@ -108,6 +108,30 @@ describe("generation", () => {
   });
 });
 
+describe("list horizon", () => {
+  it("horizonDays hides repeats beyond the window but keeps one-off tasks and nearer repeats", async () => {
+    const u = await makeUser();
+    await mkSeries(u); // 61 daily occurrences, today .. today+60
+    await as(app, u)
+      .post("/api/v1/tasks")
+      .send({ title: "Far one-off", dueAt: `${plus(dhakaToday(), 45)}T05:00:00.000Z` });
+    await as(app, u).post("/api/v1/tasks").send({ title: "No date" });
+    const list = async (qs: string) =>
+      (await as(app, u).get(`/api/v1/tasks?limit=100${qs}`)).body.data.items as {
+        title: string;
+        seriesId: string | null;
+      }[];
+    const all = await list("");
+    expect(all.filter((t) => t.seriesId)).toHaveLength(61);
+    const near = await list("&horizonDays=7");
+    const repeats = near.filter((t) => t.seriesId);
+    expect(repeats.length).toBeGreaterThanOrEqual(7);
+    expect(repeats.length).toBeLessThanOrEqual(9);
+    expect(near.map((t) => t.title)).toEqual(expect.arrayContaining(["Far one-off", "No date"]));
+    expect((await as(app, u).get("/api/v1/tasks?horizonDays=0")).status).toBe(400);
+  });
+});
+
 describe("edit scopes", () => {
   it("scope=this edits one row and marks it detached; siblings unchanged", async () => {
     const u = await makeUser();

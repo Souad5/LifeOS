@@ -1,10 +1,9 @@
 import { formatMoney, type HabitDto, type TaskDto } from "@lifeos/shared";
 import { useQuery } from "@tanstack/react-query";
-import { AlertTriangle, ArrowRight } from "lucide-react";
+import { ArrowRight } from "lucide-react";
 import type { ReactNode } from "react";
 import { Link } from "react-router-dom";
 import { ErrorState, PageHeader } from "@/components/shared/page";
-import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useAuthOptional } from "@/features/auth/auth-context";
 import { getCalendar } from "@/features/calendar/calendar-api";
@@ -121,9 +120,14 @@ export function DashboardPage() {
               {overdueQ.data?.items.map((t) => (
                 <li key={t.id} className="flex items-center justify-between gap-2 text-sm">
                   <span className="font-medium">{t.title}</span>
-                  <Badge variant="outline" className="shrink-0 gap-1 text-destructive">
-                    <AlertTriangle className="size-3" aria-hidden /> Overdue
-                  </Badge>
+                  <span className="shrink-0 text-xs text-destructive">
+                    Due{" "}
+                    {new Intl.DateTimeFormat("en-US", {
+                      month: "short",
+                      day: "numeric",
+                      timeZone: tz,
+                    }).format(new Date(t.dueAt!))}
+                  </span>
                 </li>
               ))}
             </ul>

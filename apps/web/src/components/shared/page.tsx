@@ -7,15 +7,18 @@ export function PageHeader({
   title,
   description,
   actions,
+  srOnlyTitle,
 }: {
   title: string;
   description?: string;
   actions?: ReactNode;
+  /** The page already shows its name elsewhere (e.g. as a tab): keep the heading for screen readers only. */
+  srOnlyTitle?: boolean;
 }) {
   return (
     <header className="mb-5 flex flex-wrap items-center justify-between gap-3">
       <div>
-        <h1 className="text-xl font-semibold tracking-tight">{title}</h1>
+        <h1 className={srOnlyTitle ? "sr-only" : "text-xl font-semibold tracking-tight"}>{title}</h1>
         {description && <p className="mt-0.5 max-w-prose text-sm text-muted-foreground">{description}</p>}
       </div>
       {actions && <div className="flex gap-2">{actions}</div>}

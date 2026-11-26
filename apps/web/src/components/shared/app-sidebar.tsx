@@ -105,9 +105,9 @@ export function AppSidebar() {
         <Brand />
       </SidebarHeader>
       <SidebarContent>
-        <nav aria-label="Main" className="flex flex-col gap-2">
+        <nav aria-label="Main" className="flex flex-col">
           {NAV_GROUPS.map((g) => (
-            <SidebarGroup key={g.label}>
+            <SidebarGroup key={g.label} className="py-1">
               <SidebarGroupLabel>{g.label}</SidebarGroupLabel>
               <SidebarGroupContent>
                 <SidebarMenu>

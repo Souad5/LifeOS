@@ -49,25 +49,41 @@ export function MonthPicker({ month, onChange }: { month: string; onChange: (m: 
 
 export function BudgetBar({ line, name }: { line: BudgetLineDto; name: string }) {
   const pct = line.percentUsed === null ? 0 : Math.max(0, Math.min(100, Math.round(line.percentUsed * 100)));
+  const atLimit = line.state === "over" && line.remainingMinor === 0;
   const text =
-    line.state === "over"
-      ? `Over budget by ${formatMoney(Math.max(0, -line.remainingMinor))}`
-      : `${formatMoney(line.remainingMinor)} left`;
+    line.state === "over" && !atLimit
+      ? `Over budget by ${formatMoney(-line.remainingMinor)}`
+      : atLimit
+        ? "At limit"
+        : `${formatMoney(line.remainingMinor)} left`;
+  // The bar changes colour with the state, and the state is also written out, so colour is never the only signal.
+  const tone =
+    line.state === "over" && !atLimit
+      ? "[&>[data-slot=progress-indicator]]:bg-destructive"
+      : line.state === "warning"
+        ? "[&>[data-slot=progress-indicator]]:bg-warning"
+        : "";
   return (
     <li className="space-y-1.5">
       <div className="flex items-center justify-between text-sm">
         <span className="font-medium">{name}</span>
-        <span className={line.state === "over" ? "font-medium text-destructive" : "text-muted-foreground"}>
+        <span
+          className={
+            line.state === "over" && !atLimit ? "font-medium text-destructive" : "text-muted-foreground"
+          }
+        >
           {text}
         </span>
       </div>
-      <Progress value={pct} aria-valuenow={pct} aria-label={`${name} budget used`} />
+      <Progress className={tone} value={pct} aria-valuenow={pct} aria-label={`${name} budget used`} />
       <div className="flex justify-between text-xs text-muted-foreground">
         <span>
           {formatMoney(line.spentMinor)} of {formatMoney(line.limitMinor)}
         </span>
         {line.state === "warning" && <span className="font-medium text-warning">Near limit</span>}
-        {line.state === "over" && <span className="font-medium text-destructive">Over limit</span>}
+        {line.state === "over" && !atLimit && (
+          <span className="font-medium text-destructive">Over limit</span>
+        )}
       </div>
     </li>
   );

@@ -7,6 +7,7 @@ import { useSearchParams } from "react-router-dom";
 import { EmptyState, ErrorState, PageHeader } from "@/components/shared/page";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
+import { Label } from "@/components/ui/label";
 import { RowMenu } from "@/components/shared/row-menu";
 import { Alert } from "@/components/ui/feedback";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -25,13 +26,19 @@ export function TasksPage() {
   const qc = useQueryClient();
   const [params, setParams] = useSearchParams();
   const [status, setStatus] = useState("all");
+  const [allRepeats, setAllRepeats] = useState(false);
   const [editing, setEditing] = useState<TaskDto | "new" | null>(null);
   const [deleting, setDeleting] = useState<TaskDto | null>(null);
   const [undo, setUndo] = useState<TaskDto | null>(null);
 
   const q = useQuery({
-    queryKey: ["tasks", { status }],
-    queryFn: () => listTasks({ status: status === "all" ? undefined : status, sort: "dueAt" }),
+    queryKey: ["tasks", { status, allRepeats }],
+    queryFn: () =>
+      listTasks({
+        status: status === "all" ? undefined : status,
+        sort: "dueAt",
+        horizonDays: allRepeats ? undefined : 2,
+      }),
   });
   // The navbar's quick-add button links here with ?new=1; open the form once, then tidy the URL.
   useEffect(() => {
@@ -87,20 +94,32 @@ export function TasksPage() {
   return (
     <>
       <PlanTabs />
-      <PageHeader title="Tasks" />
-      <div className="mb-4 max-w-xs">
-        <SelectField
-          aria-label="Filter by status"
-          value={status}
-          onValueChange={setStatus}
-          options={[
-            { value: "all", label: "All statuses" },
-            { value: "todo", label: "To do" },
-            { value: "in_progress", label: "In progress" },
-            { value: "completed", label: "Completed" },
-            { value: "cancelled", label: "Cancelled" },
-          ]}
-        />
+      <PageHeader srOnlyTitle title="Tasks" />
+      <div className="mb-4 flex flex-wrap items-center gap-x-6 gap-y-2">
+        <div className="w-44">
+          <SelectField
+            aria-label="Filter by status"
+            value={status}
+            onValueChange={setStatus}
+            options={[
+              { value: "all", label: "All statuses" },
+              { value: "todo", label: "To do" },
+              { value: "in_progress", label: "In progress" },
+              { value: "completed", label: "Completed" },
+              { value: "cancelled", label: "Cancelled" },
+            ]}
+          />
+        </div>
+        <div className="flex min-h-11 items-center gap-2 md:min-h-0">
+          <Checkbox
+            id="all-repeats"
+            checked={allRepeats}
+            onCheckedChange={(c) => setAllRepeats(c === true)}
+          />
+          <Label htmlFor="all-repeats" className="text-sm font-normal">
+            Show all upcoming repeats
+          </Label>
+        </div>
       </div>
 
       {undo && (
@@ -158,7 +177,9 @@ export function TasksPage() {
                     </span>
                   )}
                   {(t.priority === "urgent" || t.priority === "high") && (
-                    <span className="font-medium capitalize text-foreground">{t.priority} priority</span>
+                    <span className="font-medium text-foreground">
+                      {t.priority[0]!.toUpperCase() + t.priority.slice(1)} priority
+                    </span>
                   )}
                   {t.status === "in_progress" && <span>In progress</span>}
                   {t.status === "cancelled" && <span>Cancelled</span>}

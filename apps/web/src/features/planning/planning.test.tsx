@@ -64,6 +64,24 @@ describe("TasksPage", () => {
     expect(f).toHaveBeenCalledTimes(2);
   });
 
+  it("hides distant repeats by default and can show them all", async () => {
+    const f = vi.spyOn(globalThis, "fetch").mockResolvedValue(json({ items: [], nextCursor: null }));
+    wrap(<TasksPage />);
+    await screen.findByText("No tasks yet");
+    const urls = () => f.mock.calls.map(([u]) => String(u)).filter((u) => u.includes("/tasks?"));
+    expect(urls().some((u) => u.includes("horizonDays=2"))).toBe(true);
+    await userEvent.click(screen.getByLabelText("Show all upcoming repeats"));
+    await waitFor(() => expect(urls().some((u) => !u.includes("horizonDays"))).toBe(true));
+  });
+
+  it("writes priority in sentence case", async () => {
+    vi.spyOn(globalThis, "fetch").mockResolvedValue(
+      json({ items: [task({ priority: "high" })], nextCursor: null }),
+    );
+    wrap(<TasksPage />);
+    expect(await screen.findByText("High priority")).toBeInTheDocument();
+  });
+
   it("overdue task shows the word Overdue", async () => {
     vi.spyOn(globalThis, "fetch").mockResolvedValue(
       json({ items: [task({ overdue: true, dueAt: "2026-11-01T00:00:00.000Z" })], nextCursor: null }),

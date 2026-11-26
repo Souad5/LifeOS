@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Field, Input, PasswordInput } from "@/components/ui/field";
 import { Alert } from "@/components/ui/feedback";
 import { api, ApiError, applyFieldErrors } from "@/lib/api";
+import { getRememberedEmail, setRememberedEmail } from "@/lib/remembered-email";
 import { SESSION_KEY } from "./auth-context";
 
 function AuthLayout({ title, subtitle, children }: { title: string; subtitle: string; children: ReactNode }) {
@@ -23,14 +24,20 @@ function AuthLayout({ title, subtitle, children }: { title: string; subtitle: st
 export function LoginPage() {
   const qc = useQueryClient();
   const [formError, setFormError] = useState<string | null>(null);
+  const [remembered] = useState(getRememberedEmail);
+  const [remember, setRemember] = useState(remembered !== "");
   const form = useForm<LoginInput>({
     resolver: zodResolver(loginSchema),
     mode: "onChange",
-    defaultValues: { email: "", password: "" },
+    defaultValues: { email: remembered, password: "" },
   });
   const m = useMutation({
     mutationFn: (v: LoginInput) => api("/auth/login", { method: "POST", body: v }),
-    onSuccess: () => qc.invalidateQueries({ queryKey: SESSION_KEY }),
+    onSuccess: (_d, v) => {
+      // Only after a successful sign-in, and only the email.
+      setRememberedEmail(remember ? v.email : null);
+      return qc.invalidateQueries({ queryKey: SESSION_KEY });
+    },
     onError: (e) => {
       if (!applyFieldErrors(e, form.setError))
         setFormError(e instanceof ApiError ? e.message : "Sign-in failed.");
@@ -53,7 +60,7 @@ export function LoginPage() {
             <Input
               type="email"
               autoComplete="username"
-              autoFocus
+              autoFocus={remembered === ""}
               placeholder="you@example.com"
               {...p}
               {...form.register("email")}
@@ -70,6 +77,10 @@ export function LoginPage() {
             />
           )}
         </Field>
+        <label className="flex min-h-11 items-center gap-2 text-sm md:min-h-0">
+          <input type="checkbox" checked={remember} onChange={(e) => setRemember(e.target.checked)} />
+          Remember my email
+        </label>
         <Button type="submit" className="w-full" loading={m.isPending}>
           Sign in
         </Button>

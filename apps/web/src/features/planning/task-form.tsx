@@ -1,5 +1,6 @@
 import {
   createTaskSchema,
+  taskTitleSchema,
   TASK_PRIORITIES,
   type CreateTaskInput,
   type RecurrenceRule,
@@ -60,6 +61,17 @@ export function TaskForm({
   const [askScope, setAskScope] = useState(false);
   const [scope, setScope] = useState<TaskScope>("this");
 
+  // Validate as the user types, using the same schema the server uses.
+  const changeTitle = (v: string) => {
+    setTitle(v);
+    const r = taskTitleSchema.safeParse(v);
+    setErrors((e) => {
+      const rest = { ...e };
+      delete rest.title;
+      return r.success ? rest : { ...rest, title: r.error.issues[0]!.message };
+    });
+  };
+
   const rule = (): RecurrenceRule | undefined => {
     if (repeat === "none") return undefined;
     if (repeat === "every_n_days") return { kind: "every_n_days", n };
@@ -119,7 +131,7 @@ export function TaskForm({
             {...p}
             placeholder="e.g. Pay electricity bill"
             value={title}
-            onChange={(e) => setTitle(e.target.value)}
+            onChange={(e) => changeTitle(e.target.value)}
             maxLength={200}
           />
         )}

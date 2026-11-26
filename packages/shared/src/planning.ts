@@ -80,8 +80,10 @@ export const listProjectsQuerySchema = z.object({
 export type ListProjectsQuery = z.infer<typeof listProjectsQuerySchema>;
 
 // ---- Tasks -----------------------------------------------------------------------------
+export const taskTitleSchema = title();
+
 const taskFields = z.object({
-  title: title(),
+  title: taskTitleSchema,
   description: longText.nullable().optional(),
   notes: longText.nullable().optional(),
   status: z.enum(["todo", "in_progress"]).optional(),

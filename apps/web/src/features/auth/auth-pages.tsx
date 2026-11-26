@@ -25,6 +25,7 @@ export function LoginPage() {
   const [formError, setFormError] = useState<string | null>(null);
   const form = useForm<LoginInput>({
     resolver: zodResolver(loginSchema),
+    mode: "onChange",
     defaultValues: { email: "", password: "" },
   });
   const m = useMutation({
@@ -82,6 +83,7 @@ export function SetupPage() {
   const [formError, setFormError] = useState<string | null>(null);
   const form = useForm<SetupInput>({
     resolver: zodResolver(setupSchema),
+    mode: "onChange",
     defaultValues: { email: "", password: "", displayName: "" },
   });
   const m = useMutation({

@@ -101,6 +101,18 @@ describe("TaskForm", () => {
     expect(screen.getByLabelText("Description")).toHaveValue("keep me");
   });
 
+  it("shows the title error immediately when it is cleared, before submitting", async () => {
+    const f = vi.spyOn(globalThis, "fetch");
+    wrap(<TaskForm onSaved={() => {}} onClose={() => {}} />);
+    await userEvent.type(screen.getByLabelText("Title"), "a");
+    expect(screen.queryByText("Required")).not.toBeInTheDocument();
+    await userEvent.clear(screen.getByLabelText("Title"));
+    expect(await screen.findByText("Required")).toBeInTheDocument();
+    await userEvent.type(screen.getByLabelText("Title"), "b");
+    await waitFor(() => expect(screen.queryByText("Required")).not.toBeInTheDocument());
+    expect(f).not.toHaveBeenCalled();
+  });
+
   it("editing a recurring task asks for scope before saving", async () => {
     const f = vi.spyOn(globalThis, "fetch").mockResolvedValue(json(task()));
     const t = task({ seriesId: "22222222-2222-4222-8222-222222222222", occurrenceDate: "2026-11-27" });

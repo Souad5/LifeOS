@@ -54,6 +54,7 @@ function ProfileForm() {
   });
   const form = useForm<{ displayName: string }>({
     resolver: zodResolver(schema),
+    mode: "onChange",
     defaultValues: { displayName: user?.displayName ?? "" },
   });
   const m = useMutation({
@@ -181,6 +182,7 @@ function PasswordForm() {
   const qc = useQueryClient();
   const form = useForm<ChangePasswordInput>({
     resolver: zodResolver(changePasswordSchema),
+    mode: "onChange",
     defaultValues: { currentPassword: "", newPassword: "" },
   });
   const m = useMutation({

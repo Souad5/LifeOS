@@ -54,6 +54,17 @@ describe("LoginPage", () => {
     expect(fetchSpy).not.toHaveBeenCalled();
   });
 
+  it("shows validation errors immediately while typing, before any submit", async () => {
+    const fetchSpy = vi.spyOn(globalThis, "fetch");
+    renderLogin();
+    await userEvent.type(screen.getByLabelText("Email"), "not-an-email");
+    expect(await screen.findByRole("alert")).toBeInTheDocument();
+    expect(fetchSpy).not.toHaveBeenCalled();
+    await userEvent.clear(screen.getByLabelText("Email"));
+    await userEvent.type(screen.getByLabelText("Email"), "me@example.test");
+    await waitFor(() => expect(screen.queryByRole("alert")).not.toBeInTheDocument());
+  });
+
   it("keeps what the user typed and shows the server message when sign-in fails", async () => {
     vi.spyOn(globalThis, "fetch").mockResolvedValue(
       new Response(

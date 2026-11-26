@@ -114,10 +114,25 @@ export function TaskForm({
     <form onSubmit={submit} noValidate className="space-y-4">
       {formError && <Alert tone="error">{formError}</Alert>}
       <Field label="Title" error={errors.title}>
-        {(p) => <Input {...p} value={title} onChange={(e) => setTitle(e.target.value)} maxLength={200} />}
+        {(p) => (
+          <Input
+            {...p}
+            placeholder="e.g. Pay electricity bill"
+            value={title}
+            onChange={(e) => setTitle(e.target.value)}
+            maxLength={200}
+          />
+        )}
       </Field>
       <Field label="Description" error={errors.description}>
-        {(p) => <Input {...p} value={description} onChange={(e) => setDescription(e.target.value)} />}
+        {(p) => (
+          <Input
+            {...p}
+            placeholder="Add details (optional)"
+            value={description}
+            onChange={(e) => setDescription(e.target.value)}
+          />
+        )}
       </Field>
       <div className="grid gap-4 sm:grid-cols-2">
         <Field label="Priority">
@@ -158,6 +173,7 @@ export function TaskForm({
                   type="number"
                   min={1}
                   max={365}
+                  placeholder="e.g. 2"
                   value={n}
                   onChange={(e) => setN(Number(e.target.value))}
                 />

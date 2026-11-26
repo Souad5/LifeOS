@@ -41,7 +41,15 @@ export function ProjectsPage() {
           }}
         >
           <Field label="Project name" error={error} className="min-w-60 flex-1">
-            {(p) => <Input {...p} value={name} onChange={(e) => setName(e.target.value)} maxLength={200} />}
+            {(p) => (
+              <Input
+                {...p}
+                placeholder="e.g. Website redesign"
+                value={name}
+                onChange={(e) => setName(e.target.value)}
+                maxLength={200}
+              />
+            )}
           </Field>
           <Button type="submit" loading={add.isPending}>
             <Plus className="size-4" aria-hidden /> Add project

@@ -48,11 +48,26 @@ export function LoginPage() {
       >
         {formError && <Alert tone="error">{formError}</Alert>}
         <Field label="Email" error={errors.email?.message}>
-          {(p) => <Input type="email" autoComplete="username" autoFocus {...p} {...form.register("email")} />}
+          {(p) => (
+            <Input
+              type="email"
+              autoComplete="username"
+              autoFocus
+              placeholder="you@example.com"
+              {...p}
+              {...form.register("email")}
+            />
+          )}
         </Field>
         <Field label="Password" error={errors.password?.message}>
           {(p) => (
-            <Input type="password" autoComplete="current-password" {...p} {...form.register("password")} />
+            <Input
+              type="password"
+              autoComplete="current-password"
+              placeholder="Enter your password"
+              {...p}
+              {...form.register("password")}
+            />
           )}
         </Field>
         <Button type="submit" className="w-full" loading={m.isPending}>
@@ -95,13 +110,31 @@ export function SetupPage() {
       >
         {formError && <Alert tone="error">{formError}</Alert>}
         <Field label="Name (optional)" error={errors.displayName?.message}>
-          {(p) => <Input autoComplete="name" {...p} {...form.register("displayName")} />}
+          {(p) => (
+            <Input autoComplete="name" placeholder="Your name" {...p} {...form.register("displayName")} />
+          )}
         </Field>
         <Field label="Email" error={errors.email?.message}>
-          {(p) => <Input type="email" autoComplete="username" {...p} {...form.register("email")} />}
+          {(p) => (
+            <Input
+              type="email"
+              autoComplete="username"
+              placeholder="you@example.com"
+              {...p}
+              {...form.register("email")}
+            />
+          )}
         </Field>
         <Field label="Password" hint="At least 12 characters." error={errors.password?.message}>
-          {(p) => <Input type="password" autoComplete="new-password" {...p} {...form.register("password")} />}
+          {(p) => (
+            <Input
+              type="password"
+              autoComplete="new-password"
+              placeholder="At least 12 characters"
+              {...p}
+              {...form.register("password")}
+            />
+          )}
         </Field>
         <Button type="submit" className="w-full" loading={m.isPending}>
           Create account

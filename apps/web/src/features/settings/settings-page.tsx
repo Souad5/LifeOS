@@ -65,7 +65,9 @@ function ProfileForm() {
     <Section title="Profile">
       <form noValidate className="max-w-sm space-y-4" onSubmit={form.handleSubmit((v) => m.mutate(v))}>
         <Field label="Display name" error={form.formState.errors.displayName?.message}>
-          {(p) => <Input autoComplete="name" {...p} {...form.register("displayName")} />}
+          {(p) => (
+            <Input autoComplete="name" placeholder="Your name" {...p} {...form.register("displayName")} />
+          )}
         </Field>
         <Field label="Email" hint="Your sign-in email can't be changed yet.">
           {(p) => <Input {...p} value={user?.email ?? ""} readOnly disabled />}
@@ -201,6 +203,7 @@ function PasswordForm() {
             <Input
               type="password"
               autoComplete="current-password"
+              placeholder="Enter your current password"
               {...p}
               {...form.register("currentPassword")}
             />
@@ -208,7 +211,13 @@ function PasswordForm() {
         </Field>
         <Field label="New password" hint="At least 12 characters." error={errors.newPassword?.message}>
           {(p) => (
-            <Input type="password" autoComplete="new-password" {...p} {...form.register("newPassword")} />
+            <Input
+              type="password"
+              autoComplete="new-password"
+              placeholder="At least 12 characters"
+              {...p}
+              {...form.register("newPassword")}
+            />
           )}
         </Field>
         <SaveStatus

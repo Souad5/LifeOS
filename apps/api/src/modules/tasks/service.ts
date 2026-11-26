@@ -23,6 +23,7 @@ export function toTaskDto(t: Task, now = new Date()): TaskDto {
     priority: lower(t.priority),
     categoryId: t.categoryId,
     projectId: t.projectId,
+    goalId: t.goalId,
     dueAt: iso(t.dueAt),
     scheduledStartAt: iso(t.scheduledStartAt),
     scheduledEndAt: iso(t.scheduledEndAt),
@@ -43,7 +44,7 @@ type Client = Db | Tx;
 export async function assertLinks(
   db: Client,
   userId: string,
-  links: { projectId?: string | null; categoryId?: string | null },
+  links: { projectId?: string | null; categoryId?: string | null; goalId?: string | null },
 ) {
   if (links.projectId) {
     const p = await db.project.findFirst({
@@ -51,6 +52,13 @@ export async function assertLinks(
       select: { id: true },
     });
     if (!p) throw notFound("Project");
+  }
+  if (links.goalId) {
+    const g = await db.goal.findFirst({
+      where: { id: links.goalId, userId, deletedAt: null },
+      select: { id: true },
+    });
+    if (!g) throw notFound("Goal");
   }
   if (links.categoryId) {
     const c = await db.category.findFirst({ where: { id: links.categoryId, userId }, select: { id: true } });
@@ -68,6 +76,7 @@ export function taskCreateData(userId: string, input: CreateTaskInput): Prisma.T
     priority: upper(input.priority),
     categoryId: input.categoryId ?? null,
     projectId: input.projectId ?? null,
+    goalId: input.goalId ?? null,
     dueAt: at(input.dueAt) ?? null,
     scheduledStartAt: at(input.scheduledStartAt) ?? null,
     scheduledEndAt: at(input.scheduledEndAt) ?? null,
@@ -126,6 +135,7 @@ export async function updateTask(
       priority: upper(input.priority),
       categoryId: input.categoryId,
       projectId: input.projectId,
+      goalId: input.goalId,
       dueAt: at(input.dueAt),
       scheduledStartAt: at(input.scheduledStartAt),
       scheduledEndAt: at(input.scheduledEndAt),
@@ -211,6 +221,7 @@ export function listWhere(userId: string, q: ListTasksQuery, now: Date): Prisma.
     ...(q.status ? { status: upper(q.status) } : {}),
     ...(q.priority ? { priority: upper(q.priority) } : {}),
     ...(q.projectId ? { projectId: q.projectId } : {}),
+    ...(q.goalId ? { goalId: q.goalId } : {}),
     ...(q.categoryId ? { categoryId: q.categoryId } : {}),
     ...(q.dueFrom || q.dueTo
       ? {

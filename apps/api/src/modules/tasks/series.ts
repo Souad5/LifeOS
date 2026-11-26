@@ -17,6 +17,7 @@ const TEMPLATE_FIELDS = [
   "priority",
   "categoryId",
   "projectId",
+  "goalId",
   "estimatedMinutes",
 ] as const;
 type TemplateField = (typeof TEMPLATE_FIELDS)[number];
@@ -54,6 +55,7 @@ function rowData(t: Template): Prisma.TaskUncheckedUpdateManyInput {
   if (t.priority !== undefined) d.priority = String(t.priority).toUpperCase() as never;
   if (t.categoryId !== undefined) d.categoryId = t.categoryId as string | null;
   if (t.projectId !== undefined) d.projectId = t.projectId as string | null;
+  if (t.goalId !== undefined) d.goalId = t.goalId as string | null;
   if (t.estimatedMinutes !== undefined) d.estimatedMinutes = t.estimatedMinutes as number | null;
   return d;
 }

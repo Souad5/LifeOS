@@ -6,6 +6,7 @@ import { accessLog, errorHandler, notFoundHandler, requestId } from "./middlewar
 import type { AppContext } from "./middleware/context";
 import { authRoutes, type AuthRouteOptions } from "./modules/auth/routes";
 import { categoryRoutes } from "./modules/categories/routes";
+import { goalRoutes } from "./modules/goals/routes";
 import { habitRoutes } from "./modules/habits/routes";
 import { projectRoutes } from "./modules/projects/routes";
 import { taskRoutes } from "./modules/tasks/routes";
@@ -44,6 +45,7 @@ export function createApp(ctx: AppContext, opts: Partial<AuthRouteOptions> = {})
   api.use("/projects", projectRoutes(ctx));
   api.use("/tasks", taskRoutes(ctx));
   api.use("/habits", habitRoutes(ctx));
+  api.use("/goals", goalRoutes(ctx));
 
   app.use("/api/v1", api);
   app.use(notFoundHandler);

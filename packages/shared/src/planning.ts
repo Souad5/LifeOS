@@ -90,6 +90,7 @@ const taskFields = z.object({
   priority: z.enum(TASK_PRIORITIES).optional(),
   categoryId: uuid.nullable().optional(),
   projectId: uuid.nullable().optional(),
+  goalId: uuid.nullable().optional(),
   dueAt: isoInstant.nullable().optional(),
   scheduledStartAt: isoInstant.nullable().optional(),
   scheduledEndAt: isoInstant.nullable().optional(),
@@ -121,6 +122,7 @@ export const listTasksQuerySchema = z.object({
   priority: z.enum(TASK_PRIORITIES).optional(),
   projectId: uuid.optional(),
   categoryId: uuid.optional(),
+  goalId: uuid.optional(),
   dueFrom: isoInstant.optional(),
   dueTo: isoInstant.optional(),
   overdue: z
@@ -156,6 +158,7 @@ export interface TaskDto {
   priority: TaskPriority;
   categoryId: string | null;
   projectId: string | null;
+  goalId: string | null;
   dueAt: string | null;
   scheduledStartAt: string | null;
   scheduledEndAt: string | null;

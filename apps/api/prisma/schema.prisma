@@ -35,6 +35,8 @@ model User {
   tasks           Task[]
   habits          Habit[]
   habitLogs       HabitLog[]
+  goals           Goal[]
+  milestones      Milestone[]
 
   @@map("users")
 }
@@ -172,6 +174,7 @@ model Task {
   priority         TaskPriority @default(MEDIUM)
   categoryId       String?      @map("category_id") @db.Uuid
   projectId        String?      @map("project_id") @db.Uuid
+  goalId           String?      @map("goal_id") @db.Uuid
   dueAt            DateTime?    @map("due_at") @db.Timestamptz
   scheduledStartAt DateTime?    @map("scheduled_start_at") @db.Timestamptz
   scheduledEndAt   DateTime?    @map("scheduled_end_at") @db.Timestamptz
@@ -189,10 +192,12 @@ model Task {
   category Category?   @relation(fields: [categoryId], references: [id], onDelete: Restrict)
   project  Project?    @relation(fields: [projectId], references: [id], onDelete: Restrict)
   series   TaskSeries? @relation(fields: [seriesId], references: [id], onDelete: Restrict)
+  goal     Goal?       @relation(fields: [goalId], references: [id], onDelete: Restrict)
 
   @@unique([seriesId, occurrenceDate])
   @@index([userId, status, dueAt])
   @@index([userId, projectId])
+  @@index([userId, goalId])
   @@index([userId, deletedAt])
   @@map("tasks")
 }
@@ -256,4 +261,80 @@ model HabitLog {
   @@unique([habitId, localDate])
   @@index([userId, localDate])
   @@map("habit_logs")
+}
+
+enum GoalCategory {
+  CAREER
+  FINANCIAL
+  LEARNING
+  WELLNESS
+  PERSONAL
+  CUSTOM
+}
+
+enum GoalStatus {
+  NOT_STARTED
+  IN_PROGRESS
+  COMPLETED
+  PAUSED
+  CANCELLED
+}
+
+enum GoalProgressMethod {
+  MANUAL
+  MILESTONES
+  MEASURABLE
+}
+
+enum MilestoneStatus {
+  OPEN
+  COMPLETED
+}
+
+model Goal {
+  id             String             @id @default(uuid()) @db.Uuid
+  userId         String             @map("user_id") @db.Uuid
+  title          String
+  description    String?
+  notes          String?
+  category       GoalCategory       @default(PERSONAL)
+  customCategory String?            @map("custom_category")
+  priority       TaskPriority       @default(MEDIUM)
+  status         GoalStatus         @default(NOT_STARTED)
+  targetDate     DateTime?          @map("target_date") @db.Date
+  completedAt    DateTime?          @map("completed_at") @db.Timestamptz
+  progressMethod GoalProgressMethod @default(MANUAL) @map("progress_method")
+  manualPercent  Int                @default(0) @map("manual_percent")
+  targetValue    Int?               @map("target_value")
+  currentValue   Int                @default(0) @map("current_value")
+  unit           String?
+  deletedAt      DateTime?          @map("deleted_at") @db.Timestamptz
+  createdAt      DateTime           @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt      DateTime           @updatedAt @map("updated_at") @db.Timestamptz
+
+  user       User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  milestones Milestone[]
+  tasks      Task[]
+
+  @@index([userId, deletedAt])
+  @@map("goals")
+}
+
+model Milestone {
+  id          String          @id @default(uuid()) @db.Uuid
+  goalId      String          @map("goal_id") @db.Uuid
+  userId      String          @map("user_id") @db.Uuid
+  title       String
+  dueDate     DateTime?       @map("due_date") @db.Date
+  status      MilestoneStatus @default(OPEN)
+  completedAt DateTime?       @map("completed_at") @db.Timestamptz
+  sortOrder   Int             @default(0) @map("sort_order")
+  createdAt   DateTime        @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt   DateTime        @updatedAt @map("updated_at") @db.Timestamptz
+
+  goal Goal @relation(fields: [goalId], references: [id], onDelete: Cascade)
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([goalId, sortOrder])
+  @@map("milestones")
 }

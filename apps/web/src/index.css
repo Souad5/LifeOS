@@ -1,0 +1,98 @@
+@import "tailwindcss";
+
+/* ---------- Design tokens (light-first) ---------- */
+:root {
+  --bg: #faf9f7;
+  --surface: #ffffff;
+  --surface-muted: #f3f1ed;
+  --border: #e3dfd7;
+  --border-strong: #cfc9bd;
+  --text: #1c1b19;
+  --text-muted: #5f5a52;
+  --accent: #2f5d50;
+  --accent-hover: #264d42;
+  --accent-soft: #e4efeb;
+  --accent-fg: #ffffff;
+  --danger: #b42318;
+  --danger-soft: #fdeceb;
+  --success: #17663a;
+  --success-soft: #e4f3ea;
+  --warning: #8a5a00;
+  --warning-soft: #fdf1d9;
+  --ring: #2f5d50;
+  --shadow-pop: 0 8px 28px rgb(28 27 25 / 0.14);
+  color-scheme: light;
+}
+
+:root[data-theme="dark"] {
+  --bg: #141311;
+  --surface: #1c1b19;
+  --surface-muted: #26241f;
+  --border: #34312b;
+  --border-strong: #4a463e;
+  --text: #f2efe9;
+  --text-muted: #a8a298;
+  --accent: #7fc4ae;
+  --accent-hover: #96d2bf;
+  --accent-soft: #1f2f2a;
+  --accent-fg: #10231d;
+  --danger: #f97066;
+  --danger-soft: #3a1f1d;
+  --success: #6dd49a;
+  --success-soft: #1b2f24;
+  --warning: #f0b84a;
+  --warning-soft: #33290f;
+  --ring: #7fc4ae;
+  --shadow-pop: 0 8px 28px rgb(0 0 0 / 0.5);
+  color-scheme: dark;
+}
+
+@theme inline {
+  --color-bg: var(--bg);
+  --color-surface: var(--surface);
+  --color-surface-muted: var(--surface-muted);
+  --color-border: var(--border);
+  --color-border-strong: var(--border-strong);
+  --color-text: var(--text);
+  --color-muted: var(--text-muted);
+  --color-accent: var(--accent);
+  --color-accent-hover: var(--accent-hover);
+  --color-accent-soft: var(--accent-soft);
+  --color-accent-fg: var(--accent-fg);
+  --color-danger: var(--danger);
+  --color-danger-soft: var(--danger-soft);
+  --color-success: var(--success);
+  --color-success-soft: var(--success-soft);
+  --color-warning: var(--warning);
+  --color-warning-soft: var(--warning-soft);
+  --font-sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Noto Sans", "Noto Sans Bengali", sans-serif;
+  --radius-control: 0.5rem;
+  --radius-panel: 0.75rem;
+}
+
+html { background: var(--bg); }
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--font-sans);
+  font-size: 0.9375rem;
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* Interactive affordances shared across the app */
+button:not(:disabled), [role="button"]:not([aria-disabled="true"]), select:not(:disabled), summary, label[for] { cursor: pointer; }
+:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
+
+@keyframes skeleton-pulse { 50% { opacity: 0.5; } }
+.skeleton { animation: skeleton-pulse 1.6s ease-in-out infinite; background: var(--surface-muted); border-radius: var(--radius-control); }
+
+@keyframes fade-in { from { opacity: 0; } }
+@keyframes slide-in-left { from { transform: translateX(-12px); opacity: 0; } }
+.anim-fade-in { animation: fade-in 120ms ease-out; }
+.anim-drawer { animation: slide-in-left 160ms ease-out; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: 0.001ms !important; animation-iteration-count: 1 !important; transition-duration: 0.001ms !important; }
+}

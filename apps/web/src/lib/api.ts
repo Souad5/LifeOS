@@ -1,0 +1,63 @@
+import { CSRF_HEADER, type ApiErrorBody, type ErrorCode } from "@lifeos/shared";
+
+export class ApiError extends Error {
+  constructor(
+    readonly code: ErrorCode | "NETWORK_ERROR",
+    message: string,
+    readonly status: number,
+    readonly fields?: Record<string, string>,
+    readonly requestId?: string,
+  ) {
+    super(message);
+  }
+}
+
+let csrfToken: string | null = null;
+export const setCsrfToken = (t: string | null) => {
+  csrfToken = t;
+};
+
+type Method = "GET" | "POST" | "PATCH" | "PUT" | "DELETE";
+
+export async function api<T>(
+  path: string,
+  opts: { method?: Method; body?: unknown; headers?: Record<string, string> } = {},
+): Promise<T> {
+  const method = opts.method ?? "GET";
+  const headers: Record<string, string> = { Accept: "application/json", ...opts.headers };
+  if (opts.body !== undefined) headers["Content-Type"] = "application/json";
+  if (method !== "GET" && csrfToken) headers[CSRF_HEADER] = csrfToken;
+
+  let res: Response;
+  try {
+    res = await fetch(`/api/v1${path}`, {
+      method,
+      headers,
+      credentials: "same-origin",
+      body: opts.body !== undefined ? JSON.stringify(opts.body) : undefined,
+    });
+  } catch {
+    throw new ApiError("NETWORK_ERROR", "Can't reach the server. Check your connection and try again.", 0);
+  }
+
+  const json = (await res.json().catch(() => null)) as { data?: T } & Partial<ApiErrorBody> | null;
+  if (!res.ok) {
+    const e = json?.error;
+    throw new ApiError(e?.code ?? "INTERNAL_ERROR", e?.message ?? "Something went wrong.", res.status, e?.fields, e?.requestId);
+  }
+  return (json as { data: T }).data;
+}
+
+/** Applies server field errors onto a react-hook-form instance; returns true if any were applied. */
+export function applyFieldErrors(
+  err: unknown,
+  setError: (name: never, e: { type: string; message: string }) => void,
+): boolean {
+  if (err instanceof ApiError && err.fields) {
+    for (const [name, message] of Object.entries(err.fields)) {
+      setError(name as never, { type: "server", message });
+    }
+    return true;
+  }
+  return false;
+}

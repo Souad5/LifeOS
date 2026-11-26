@@ -1,0 +1,52 @@
+import { z } from "zod";
+
+export const MIN_PASSWORD_LENGTH = 12;
+
+const email = z.string().trim().toLowerCase().email().max(254);
+const password = z
+  .string()
+  .min(MIN_PASSWORD_LENGTH, `Password must be at least ${MIN_PASSWORD_LENGTH} characters`)
+  .max(200);
+
+export const setupSchema = z.object({
+  email,
+  password,
+  displayName: z.string().trim().min(1).max(80).optional(),
+});
+export type SetupInput = z.infer<typeof setupSchema>;
+
+export const loginSchema = z.object({
+  email,
+  password: z.string().min(1).max(200),
+});
+export type LoginInput = z.infer<typeof loginSchema>;
+
+export const changePasswordSchema = z.object({
+  currentPassword: z.string().min(1).max(200),
+  newPassword: password,
+});
+export type ChangePasswordInput = z.infer<typeof changePasswordSchema>;
+
+export interface SessionInfo {
+  id: string;
+  createdAt: string;
+  lastSeenAt: string;
+  userAgent: string | null;
+  current: boolean;
+}
+
+export interface AuthUser {
+  id: string;
+  email: string;
+  displayName: string | null;
+}
+
+/** Response of GET /auth/session. */
+export type AuthSessionState =
+  | { authenticated: false; setupRequired: boolean }
+  | {
+      authenticated: true;
+      user: AuthUser;
+      csrfToken: string;
+      preferences: import("./settings").Preferences;
+    };

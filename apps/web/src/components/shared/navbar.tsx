@@ -50,7 +50,7 @@ export function Navbar() {
     timeZone: preferences?.timezone,
   }).format(new Date());
   return (
-    <header className="sticky top-0 z-20 flex h-16 items-center gap-2 bg-background px-3 md:px-8">
+    <header className="sticky top-0 z-20 flex h-16 items-center gap-2 border-b border-border bg-surface px-3 md:px-8">
       <SidebarTrigger className="-ml-1" />
       <Separator orientation="vertical" className="mr-1 h-5" />
       <nav aria-label="Breadcrumb" className="flex min-w-0 flex-1 items-center gap-1.5 text-sm">

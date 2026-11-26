@@ -4,13 +4,14 @@ import { Archive, ArchiveRestore, Plus, Trash2 } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
 import { EmptyState, ErrorState } from "@/components/shared/page";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Alert } from "@/components/ui/feedback";
 import { Field, Input } from "@/components/ui/field";
 import { SelectField } from "@/components/ui/select-field";
 import { Skeleton } from "@/components/ui/skeleton";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { RowMenu } from "@/components/shared/row-menu";
 import { ApiError } from "@/lib/api";
 import { createAccount, deleteAccount, updateAccount } from "./finance-api";
 import { useAccounts, useMoneyField } from "./shared";
@@ -125,40 +126,54 @@ export function AccountsPage() {
         />
       )}
       {q.data && q.data.length > 0 && (
-        <ul className="divide-y border-y">
-          {q.data.map((a) => (
-            <li key={a.id} className="flex flex-wrap items-center gap-3 py-3">
-              <div className="min-w-0 flex-1">
-                <p className="font-medium">{a.name}</p>
-                <p className="flex items-center gap-2 text-xs text-muted-foreground">
-                  {TYPE_LABEL[a.type]}
-                  {a.archived && <Badge variant="outline">Archived</Badge>}
-                </p>
-              </div>
-              <span className={`font-semibold tabular-nums ${a.balanceMinor < 0 ? "text-destructive" : ""}`}>
-                {formatMoney(a.balanceMinor)}
-              </span>
-              <div className="flex gap-1">
-                <Button
-                  variant="ghost"
-                  size="icon"
-                  aria-label={`${a.archived ? "Unarchive" : "Archive"} ${a.name}`}
-                  onClick={() => archive.mutate(a)}
+        <Table>
+          <TableHeader>
+            <TableRow>
+              <TableHead>Account</TableHead>
+              <TableHead className="text-right">Balance</TableHead>
+              <TableHead className="w-10">
+                <span className="sr-only">Actions</span>
+              </TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {q.data.map((a) => (
+              <TableRow key={a.id}>
+                <TableCell>
+                  <p className="font-medium">{a.name}</p>
+                  <p className="text-xs text-muted-foreground">
+                    {TYPE_LABEL[a.type]}
+                    {a.archived && " · Archived"}
+                  </p>
+                </TableCell>
+                <TableCell
+                  className={`text-right font-semibold tabular-nums ${a.balanceMinor < 0 ? "text-destructive" : ""}`}
                 >
-                  {a.archived ? <ArchiveRestore aria-hidden /> : <Archive aria-hidden />}
-                </Button>
-                <Button
-                  variant="ghost"
-                  size="icon"
-                  aria-label={`Delete ${a.name}`}
-                  onClick={() => remove.mutate(a.id)}
-                >
-                  <Trash2 aria-hidden />
-                </Button>
-              </div>
-            </li>
-          ))}
-        </ul>
+                  {formatMoney(a.balanceMinor)}
+                </TableCell>
+                <TableCell className="text-right">
+                  <RowMenu
+                    label={a.name}
+                    actions={[
+                      {
+                        label: a.archived ? "Unarchive" : "Archive",
+                        icon: a.archived ? ArchiveRestore : Archive,
+                        onSelect: () => archive.mutate(a),
+                      },
+                      {
+                        label: "Delete",
+                        icon: Trash2,
+                        destructive: true,
+                        separated: true,
+                        onSelect: () => remove.mutate(a.id),
+                      },
+                    ]}
+                  />
+                </TableCell>
+              </TableRow>
+            ))}
+          </TableBody>
+        </Table>
       )}
       <p className="text-xs text-muted-foreground">
         An account with history can't be deleted; archive it instead. Archived accounts take no new entries.

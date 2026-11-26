@@ -4,11 +4,12 @@ import { Pencil, Plus, Tags, Trash2 } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
 import { EmptyState, ErrorState } from "@/components/shared/page";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { SelectField } from "@/components/ui/select-field";
 import { Skeleton } from "@/components/ui/skeleton";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { RowMenu, type RowAction } from "@/components/shared/row-menu";
 import { ConfirmDialog } from "@/features/planning/confirm-dialog";
 import { ApiError } from "@/lib/api";
 import { CategoriesManager } from "./categories-dialog";
@@ -131,55 +132,70 @@ export function TransactionsPage() {
         />
       )}
       {q.data && q.data.items.length > 0 && (
-        <ul className="divide-y border-y">
-          {q.data.items.map((t) => (
-            <li key={t.id} className="flex flex-wrap items-center gap-3 py-3">
-              <div className="min-w-0 flex-1">
-                <p className="truncate font-medium">{label(t)}</p>
-                <p className="flex flex-wrap items-center gap-x-2 text-xs text-muted-foreground">
-                  <span>
-                    {new Date(t.occurredAt).toLocaleDateString(undefined, {
-                      day: "numeric",
-                      month: "short",
-                      year: "numeric",
-                    })}
-                  </span>
-                  <span>{acctName(t.accountId)}</span>
-                  {catName(t.categoryId) && <Badge variant="secondary">{catName(t.categoryId)}</Badge>}
-                  {(t.type.startsWith("transfer") || t.type.startsWith("debt")) && (
-                    <Badge variant="outline">{TYPE_LABEL[t.type]}</Badge>
-                  )}
-                </p>
-              </div>
-              <span className={`font-medium tabular-nums ${OUT.has(t.type) ? "" : "text-success"}`}>
-                {OUT.has(t.type) ? "-" : "+"}
-                {formatMoney(t.amountMinor)}
-              </span>
-              <div className="flex gap-1">
-                {!t.transferGroupId && !t.type.startsWith("debt") && (
-                  <Button
-                    variant="ghost"
-                    size="icon"
-                    aria-label={`Edit ${label(t)}`}
-                    onClick={() => setForm(t)}
+        <Table>
+          <TableHeader>
+            <TableRow>
+              <TableHead className="w-28">Date</TableHead>
+              <TableHead>Description</TableHead>
+              <TableHead className="hidden md:table-cell">Account</TableHead>
+              <TableHead className="text-right">Amount</TableHead>
+              <TableHead className="w-10">
+                <span className="sr-only">Actions</span>
+              </TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {q.data.items.map((t) => {
+              const actions: RowAction[] = [
+                ...(!t.transferGroupId && !t.type.startsWith("debt")
+                  ? [{ label: "Edit", icon: Pencil, onSelect: () => setForm(t) }]
+                  : []),
+                ...(!t.type.startsWith("debt")
+                  ? [
+                      {
+                        label: t.transferGroupId ? "Delete transfer" : "Delete",
+                        icon: Trash2,
+                        destructive: true,
+                        separated: true,
+                        onSelect: () => setDeleting(t),
+                      },
+                    ]
+                  : []),
+              ];
+              const secondary = [catName(t.categoryId), t.type.startsWith("debt") ? "Debt payment" : null]
+                .filter(Boolean)
+                .join(" · ");
+              return (
+                <TableRow key={t.id}>
+                  <TableCell className="whitespace-nowrap text-muted-foreground">
+                    {new Date(t.occurredAt).toLocaleDateString(undefined, { day: "numeric", month: "short" })}
+                  </TableCell>
+                  <TableCell className="max-w-0">
+                    <p className="truncate font-medium">{label(t)}</p>
+                    <p className="truncate text-xs text-muted-foreground">
+                      <span className="md:hidden">
+                        {[acctName(t.accountId), secondary].filter(Boolean).join(" · ")}
+                      </span>
+                      <span className="hidden md:inline">{secondary}</span>
+                    </p>
+                  </TableCell>
+                  <TableCell className="hidden text-muted-foreground md:table-cell">
+                    {acctName(t.accountId)}
+                  </TableCell>
+                  <TableCell
+                    className={`text-right font-medium tabular-nums ${OUT.has(t.type) ? "" : "text-success"}`}
                   >
-                    <Pencil aria-hidden />
-                  </Button>
-                )}
-                {!t.type.startsWith("debt") && (
-                  <Button
-                    variant="ghost"
-                    size="icon"
-                    aria-label={`Delete ${label(t)}`}
-                    onClick={() => setDeleting(t)}
-                  >
-                    <Trash2 aria-hidden />
-                  </Button>
-                )}
-              </div>
-            </li>
-          ))}
-        </ul>
+                    {OUT.has(t.type) ? "-" : "+"}
+                    {formatMoney(t.amountMinor)}
+                  </TableCell>
+                  <TableCell className="text-right">
+                    {actions.length > 0 && <RowMenu label={label(t)} actions={actions} />}
+                  </TableCell>
+                </TableRow>
+              );
+            })}
+          </TableBody>
+        </Table>
       )}
 
       <Dialog open={form !== null} onOpenChange={(o) => !o && setForm(null)}>

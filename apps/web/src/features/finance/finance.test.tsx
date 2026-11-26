@@ -301,6 +301,45 @@ describe("TransactionsPage: transfers", () => {
   });
 });
 
+describe("TransactionsPage: table and row actions", () => {
+  it("shows a table with a right-aligned amount column, and puts edit/delete in one row menu", async () => {
+    const item: TransactionDto = {
+      id: "11111111-1111-4111-8111-111111111111",
+      type: "expense",
+      accountId: CASH.id,
+      categoryId: FOOD.id,
+      amountMinor: 25050,
+      occurredAt: "2026-11-15T06:00:00.000Z",
+      description: "Lunch",
+      tags: [],
+      transferGroupId: null,
+      counterAccountId: null,
+    };
+    const f = route({
+      "/finance/accounts": () => json([CASH]),
+      "/finance/categories": () => json([FOOD]),
+      "/finance/transactions": () => json({ items: [item], nextCursor: null }),
+      "DELETE /finance/transactions/": () => json({ id: item.id }),
+    });
+    wrap(<TransactionsPage />);
+    const table = await screen.findByRole("table");
+    expect(
+      within(table)
+        .getAllByRole("columnheader")
+        .map((h) => h.textContent?.trim()),
+    ).toEqual(["Date", "Description", "Account", "Amount", "Actions"]);
+    expect(within(table).getByText("-৳250.50").className).toMatch(/text-right/);
+    expect(screen.queryByRole("button", { name: "Delete Lunch" })).not.toBeInTheDocument(); // not loose on the row
+    await userEvent.click(screen.getByRole("button", { name: "More actions for Lunch" }));
+    expect(await screen.findByRole("menuitem", { name: "Edit" })).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("menuitem", { name: "Delete" }));
+    const confirm = await screen.findByRole("alertdialog");
+    expect(f.mock.calls.some(([, i]) => i?.method === "DELETE")).toBe(false);
+    await userEvent.click(within(confirm).getByRole("button", { name: "Delete" }));
+    await waitFor(() => expect(f.mock.calls.some(([, i]) => i?.method === "DELETE")).toBe(true));
+  });
+});
+
 describe("AccountsPage", () => {
   it("shows derived balances and creates an account with an opening balance in paisa", async () => {
     const f = route({

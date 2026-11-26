@@ -38,6 +38,7 @@ model User {
   goals           Goal[]
   milestones      Milestone[]
   accounts        Account[]
+  calendarEvents  CalendarEvent[]
   financeCategories FinanceCategory[]
   transactions    Transaction[]
   budgets         Budget[]
@@ -530,4 +531,29 @@ model SavingsContribution {
 
   @@index([savingsGoalId])
   @@map("savings_contributions")
+}
+
+/// A personal event. Timed events use UTC instants; all-day events use local dates (inclusive) so they
+/// never drift across time zones. `timezone` records the zone the event was created in.
+model CalendarEvent {
+  id          String    @id @default(uuid()) @db.Uuid
+  userId      String    @map("user_id") @db.Uuid
+  title       String
+  description String?
+  location    String?
+  allDay      Boolean   @default(false) @map("all_day")
+  startsAt    DateTime? @map("starts_at") @db.Timestamptz
+  endsAt      DateTime? @map("ends_at") @db.Timestamptz
+  startDate   DateTime? @map("start_date") @db.Date
+  endDate     DateTime? @map("end_date") @db.Date
+  timezone    String
+  deletedAt   DateTime? @map("deleted_at") @db.Timestamptz
+  createdAt   DateTime  @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt   DateTime  @updatedAt @map("updated_at") @db.Timestamptz
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, startsAt])
+  @@index([userId, startDate])
+  @@map("calendar_events")
 }

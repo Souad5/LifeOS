@@ -127,9 +127,9 @@ export function TasksPage() {
         />
       )}
       {q.data && q.data.items.length > 0 && (
-        <ul className="divide-y divide-border rounded-(--radius-panel) border border-border bg-surface">
+        <ul className="divide-y border-y">
           {q.data.items.map((t) => (
-            <li key={t.id} className="flex flex-wrap items-center gap-3 px-4 py-3">
+            <li key={t.id} className="flex flex-wrap items-center gap-3 py-3">
               <div className="min-w-0 flex-1">
                 <p
                   className={

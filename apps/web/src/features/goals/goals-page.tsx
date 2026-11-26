@@ -87,7 +87,7 @@ export function GoalsPage() {
         />
       )}
       {q.data && q.data.items.length > 0 && (
-        <ul className="space-y-3">
+        <ul className="divide-y border-y">
           {q.data.items.map((g) => {
             const pastDue =
               g.targetDate &&
@@ -95,7 +95,7 @@ export function GoalsPage() {
               g.status !== "completed" &&
               g.status !== "cancelled";
             return (
-              <li key={g.id} className="rounded-xl border bg-card p-4">
+              <li key={g.id} className="py-4">
                 <div className="flex flex-wrap items-start justify-between gap-2">
                   <div className="min-w-0 space-y-1.5">
                     <p className="font-medium">{g.title}</p>

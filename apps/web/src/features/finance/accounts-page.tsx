@@ -125,9 +125,9 @@ export function AccountsPage() {
         />
       )}
       {q.data && q.data.length > 0 && (
-        <ul className="divide-y rounded-xl border bg-card">
+        <ul className="divide-y border-y">
           {q.data.map((a) => (
-            <li key={a.id} className="flex flex-wrap items-center gap-3 px-4 py-3">
+            <li key={a.id} className="flex flex-wrap items-center gap-3 py-3">
               <div className="min-w-0 flex-1">
                 <p className="font-medium">{a.name}</p>
                 <p className="flex items-center gap-2 text-xs text-muted-foreground">

@@ -115,7 +115,7 @@ export function BudgetsPage() {
         </p>
       )}
       {q.data && q.data.length > 0 && (
-        <ul className="space-y-4 rounded-xl border bg-card p-4" aria-label="This month's budget usage">
+        <ul className="space-y-4" aria-label="This month's budget usage">
           {q.data.map((l) => (
             <BudgetBar
               key={l.categoryId}
@@ -126,7 +126,7 @@ export function BudgetsPage() {
         </ul>
       )}
       {q.data && expense.length > 0 && (
-        <ul className="divide-y rounded-xl border bg-card px-4">
+        <ul className="divide-y border-y">
           {expense.map((c) => {
             const line = q.data.find((l) => l.categoryId === c.id);
             return (

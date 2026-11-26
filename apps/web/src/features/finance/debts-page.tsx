@@ -240,9 +240,9 @@ export function DebtsPage() {
         />
       )}
       {q.data && q.data.length > 0 && (
-        <ul className="space-y-3">
+        <ul className="divide-y border-y">
           {q.data.map((d) => (
-            <li key={d.id} className="rounded-xl border bg-card p-4">
+            <li key={d.id} className="py-4">
               <div className="flex flex-wrap items-start justify-between gap-2">
                 <div>
                   <p className="font-medium">{d.counterparty}</p>

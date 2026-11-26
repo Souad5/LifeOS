@@ -76,9 +76,9 @@ export function ProjectsPage() {
         <EmptyState title="No projects yet" description="Create a project to group related tasks." />
       )}
       {q.data && q.data.items.length > 0 && (
-        <ul className="divide-y divide-border rounded-(--radius-panel) border border-border bg-surface">
+        <ul className="divide-y border-y">
           {q.data.items.map((p) => (
-            <li key={p.id} className="flex items-center justify-between gap-3 px-4 py-3">
+            <li key={p.id} className="flex items-center justify-between gap-3 py-3">
               <div>
                 <p className="font-medium">{p.name}</p>
                 <Badge variant="secondary" className="mt-1 capitalize">

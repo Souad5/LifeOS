@@ -151,9 +151,9 @@ export function SavingsPage() {
         <EmptyState title="No savings goals" description="Set a target, then record each contribution." />
       )}
       {q.data && q.data.length > 0 && (
-        <ul className="space-y-3">
+        <ul className="divide-y border-y">
           {q.data.map((g) => (
-            <li key={g.id} className="rounded-xl border bg-card p-4">
+            <li key={g.id} className="py-4">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <p className="flex items-center gap-2 font-medium">
                   <PiggyBank className="size-4 text-muted-foreground" aria-hidden /> {g.name}

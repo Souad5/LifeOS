@@ -196,9 +196,9 @@ export function HabitsPage() {
         />
       )}
       {q.data && q.data.length > 0 && (
-        <ul className="divide-y rounded-xl border bg-card">
+        <ul className="divide-y border-y">
           {q.data.map((h) => (
-            <li key={h.id} className="grid gap-3 p-4 md:grid-cols-[1fr_auto] md:items-center">
+            <li key={h.id} className="grid gap-3 py-4 md:grid-cols-[1fr_auto] md:items-center">
               <div className="min-w-0 space-y-2">
                 <div className="flex flex-wrap items-center gap-2">
                   <p className="font-medium">{h.title}</p>

@@ -1,3 +1,4 @@
+import type { HabitDto } from "@lifeos/shared";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { as, buildApp, db, makeUser, resetDb } from "./helpers";
 
@@ -16,7 +17,7 @@ const mk = async (u: U, body: Record<string, unknown> = {}) => {
     .post("/api/v1/habits")
     .send({ title: "Read", ...body });
   expect(res.status).toBe(201);
-  return res.body.data as { id: string; [k: string]: any };
+  return res.body.data as HabitDto;
 };
 const put = (u: U, id: string, date: string, body: Record<string, unknown> = {}) =>
   as(app, u).put(`/api/v1/habits/${id}/logs/${date}`).send(body);

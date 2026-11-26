@@ -1,0 +1,99 @@
+import type { FinanceSummaryDto } from "@lifeos/shared";
+import type { Db } from "../../lib/db";
+import { userTimezone, todayIn } from "../tasks/series";
+import { balancesFor } from "./accounts";
+import { budgetLine } from "./budgets";
+import { num } from "./common";
+import { monthRange } from "./period";
+
+/**
+ * Definitions (docs/rules.md): income = Σ income; expenses = Σ expenses − Σ refunds; net cash flow =
+ * income − expenses. Transfers and debt payments are never income or expense. Month boundaries are
+ * in the user's time zone.
+ */
+export async function financeSummary(
+  db: Db,
+  userId: string,
+  monthParam?: string,
+): Promise<FinanceSummaryDto> {
+  const tz = await userTimezone(db, userId);
+  const month = monthParam ?? todayIn(tz).slice(0, 7);
+  const { start, end } = monthRange(month, tz);
+
+  const rows = await db.transaction.groupBy({
+    by: ["type", "categoryId"],
+    where: {
+      userId,
+      deletedAt: null,
+      type: { in: ["INCOME", "EXPENSE", "REFUND"] },
+      occurredAt: { gte: start, lt: end },
+    },
+    _sum: { amountMinor: true },
+    _count: { _all: true },
+  });
+  let income = 0n;
+  let transactionCount = 0;
+  const net = new Map<string | null, bigint>(); // expenses − refunds per category
+  for (const r of rows) {
+    const amount = r._sum.amountMinor ?? 0n;
+    transactionCount += r._count._all;
+    if (r.type === "INCOME") income += amount;
+    else net.set(r.categoryId, (net.get(r.categoryId) ?? 0n) + (r.type === "EXPENSE" ? amount : -amount));
+  }
+  const expenses = [...net.values()].reduce((s, v) => s + v, 0n);
+
+  const budgets = await db.budget.findMany({ where: { userId, month }, orderBy: { createdAt: "asc" } });
+  const lines = budgets.map((b) => budgetLine(b.categoryId, b.limitMinor, net.get(b.categoryId) ?? 0n));
+  const budgeted = budgets.reduce((s, b) => s + b.limitMinor, 0n);
+  const budgetedSpent = budgets.reduce((s, b) => s + (net.get(b.categoryId) ?? 0n), 0n);
+
+  const accounts = await db.account.findMany({
+    where: { userId, archivedAt: null },
+    orderBy: [{ createdAt: "asc" }, { id: "asc" }],
+  });
+  const ledger = await balancesFor(
+    db,
+    userId,
+    accounts.map((a) => a.id),
+  );
+  const accountBalances = accounts.map((a) => ({
+    id: a.id,
+    name: a.name,
+    balance: a.openingBalanceMinor + (ledger.get(a.id) ?? 0n),
+  }));
+  const assets = accountBalances.reduce((s, a) => s + a.balance, 0n);
+
+  const debts = await db.debt.findMany({
+    where: { userId, deletedAt: null, status: { not: "CANCELLED" } },
+    include: { payments: { select: { amountMinor: true } } },
+  });
+  let receivables = 0n;
+  let liabilities = 0n;
+  for (const d of debts) {
+    const outstanding = d.originalAmountMinor - d.payments.reduce((s, p) => s + p.amountMinor, 0n);
+    if (d.direction === "OWED") receivables += outstanding;
+    else liabilities += outstanding;
+  }
+
+  return {
+    month,
+    period: { start: start.toISOString(), end: end.toISOString(), timezone: tz },
+    currency: "BDT",
+    transactionCount,
+    incomeMinor: num(income),
+    expensesMinor: num(expenses),
+    netCashFlowMinor: num(income - expenses),
+    expensesByCategory: [...net.entries()].map(([categoryId, amount]) => ({
+      categoryId,
+      amountMinor: num(amount),
+    })),
+    budgets: lines,
+    budgetedMinor: num(budgeted),
+    unbudgetedSpendMinor: num(expenses - budgetedSpent),
+    accounts: accountBalances.map((a) => ({ id: a.id, name: a.name, balanceMinor: num(a.balance) })),
+    assetsMinor: num(assets),
+    receivablesMinor: num(receivables),
+    liabilitiesMinor: num(liabilities),
+    netWorthMinor: num(assets + receivables - liabilities),
+  };
+}

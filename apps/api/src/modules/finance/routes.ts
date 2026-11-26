@@ -1,6 +1,15 @@
 import { Router } from "express";
 import {
+  budgetQuerySchema,
   createAccountSchema,
+  createContributionSchema,
+  createDebtPaymentSchema,
+  createDebtSchema,
+  createSavingsGoalSchema,
+  summaryQuerySchema,
+  updateDebtSchema,
+  updateSavingsGoalSchema,
+  upsertBudgetSchema,
   createFinanceCategorySchema,
   createTransactionSchema,
   createTransferSchema,
@@ -15,6 +24,17 @@ import { createOnce } from "../../lib/create";
 import { asyncHandler, idParam, ok, parseWith } from "../../lib/http";
 import { requireAuth } from "../../middleware/auth";
 import type { AppContext } from "../../middleware/context";
+import { removeBudget, setBudget } from "./budgets";
+import { financeSummary } from "./summary";
+import { addPayment, createDebt, listDebts, removePayment, softDeleteDebt, updateDebt } from "./debts";
+import {
+  addContribution,
+  createSavings,
+  listSavings,
+  removeContribution,
+  softDeleteSavings,
+  updateSavings,
+} from "./savings";
 import { createAccount, deleteAccount, listAccounts, updateAccount } from "./accounts";
 import {
   createFinanceCategory,
@@ -173,6 +193,118 @@ export function financeRoutes(ctx: AppContext) {
     asyncHandler(async (req, res) => {
       await deleteTransfer(db, uid(req), idParam(req));
       ok(res, { id: idParam(req) });
+    }),
+  );
+
+  // budgets + summary
+  router.get(
+    "/summary",
+    asyncHandler(async (req, res) =>
+      ok(res, await financeSummary(db, uid(req), parseWith(summaryQuerySchema, req.query).month)),
+    ),
+  );
+  router.get(
+    "/budgets",
+    asyncHandler(async (req, res) =>
+      ok(res, (await financeSummary(db, uid(req), parseWith(budgetQuerySchema, req.query).month)).budgets),
+    ),
+  );
+  router.put(
+    "/budgets",
+    asyncHandler(async (req, res) =>
+      ok(res, await setBudget(db, uid(req), parseWith(upsertBudgetSchema, req.body))),
+    ),
+  );
+  router.delete(
+    "/budgets",
+    asyncHandler(async (req, res) => {
+      const q = parseWith(budgetQuerySchema.extend({ categoryId: z.string().uuid() }), req.query);
+      await removeBudget(db, uid(req), q.month, q.categoryId);
+      ok(res, { month: q.month, categoryId: q.categoryId });
+    }),
+  );
+
+  // debts and receivables
+  router.get(
+    "/debts",
+    asyncHandler(async (req, res) => ok(res, await listDebts(db, uid(req)))),
+  );
+  router.post(
+    "/debts",
+    asyncHandler(async (req, res) =>
+      ok(res, await createDebt(db, uid(req), parseWith(createDebtSchema, req.body)), 201),
+    ),
+  );
+  router.patch(
+    "/debts/:id",
+    asyncHandler(async (req, res) =>
+      ok(res, await updateDebt(db, uid(req), idParam(req), parseWith(updateDebtSchema, req.body))),
+    ),
+  );
+  router.delete(
+    "/debts/:id",
+    asyncHandler(async (req, res) => {
+      await softDeleteDebt(db, uid(req), idParam(req));
+      ok(res, { id: idParam(req) });
+    }),
+  );
+  router.post(
+    "/debts/:id/payments",
+    asyncHandler(async (req, res) => {
+      const id = idParam(req);
+      const input = parseWith(createDebtPaymentSchema, req.body);
+      const r = await createOnce(db, req, `finance.debt.payment:${id}`, input, (tx) =>
+        addPayment(tx, uid(req), id, input),
+      );
+      ok(res, r.body, r.status);
+    }),
+  );
+  router.delete(
+    "/debts/:id/payments/:pid",
+    asyncHandler(async (req, res) =>
+      ok(res, await removePayment(db, uid(req), idParam(req), idParam(req, "pid"))),
+    ),
+  );
+
+  // savings goals
+  router.get(
+    "/savings",
+    asyncHandler(async (req, res) => ok(res, await listSavings(db, uid(req)))),
+  );
+  router.post(
+    "/savings",
+    asyncHandler(async (req, res) =>
+      ok(res, await createSavings(db, uid(req), parseWith(createSavingsGoalSchema, req.body)), 201),
+    ),
+  );
+  router.patch(
+    "/savings/:id",
+    asyncHandler(async (req, res) =>
+      ok(res, await updateSavings(db, uid(req), idParam(req), parseWith(updateSavingsGoalSchema, req.body))),
+    ),
+  );
+  router.delete(
+    "/savings/:id",
+    asyncHandler(async (req, res) => {
+      await softDeleteSavings(db, uid(req), idParam(req));
+      ok(res, { id: idParam(req) });
+    }),
+  );
+  router.post(
+    "/savings/:id/contributions",
+    asyncHandler(async (req, res) =>
+      ok(
+        res,
+        await addContribution(db, uid(req), idParam(req), parseWith(createContributionSchema, req.body)),
+        201,
+      ),
+    ),
+  );
+  router.delete(
+    "/savings/:id/contributions/:cid",
+    asyncHandler(async (req, res) => {
+      await removeContribution(db, uid(req), idParam(req), idParam(req, "cid"));
+      ok(res, { id: idParam(req, "cid") });
     }),
   );
 

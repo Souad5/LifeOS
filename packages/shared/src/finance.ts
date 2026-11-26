@@ -219,6 +219,8 @@ export interface FinanceSummaryDto {
   month: string;
   period: { start: string; end: string; timezone: string };
   currency: "BDT";
+  /** How many active income/expense/refund entries fall in the month, so the UI can say "nothing recorded". */
+  transactionCount: number;
   incomeMinor: number;
   expensesMinor: number;
   netCashFlowMinor: number;

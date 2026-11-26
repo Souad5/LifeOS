@@ -29,6 +29,10 @@ model User {
   preferences     UserPreferences?
   sessions        Session[]
   idempotencyKeys IdempotencyKey[]
+  categories      Category[]
+  projects        Project[]
+  taskSeries      TaskSeries[]
+  tasks           Task[]
 
   @@map("users")
 }
@@ -82,4 +86,111 @@ model IdempotencyKey {
   @@unique([userId, key])
   @@index([expiresAt])
   @@map("idempotency_keys")
+}
+
+enum TaskStatus {
+  TODO
+  IN_PROGRESS
+  COMPLETED
+  CANCELLED
+}
+
+enum TaskPriority {
+  LOW
+  MEDIUM
+  HIGH
+  URGENT
+}
+
+enum ProjectStatus {
+  ACTIVE
+  PAUSED
+  COMPLETED
+  ARCHIVED
+}
+
+model Category {
+  id        String   @id @default(uuid()) @db.Uuid
+  userId    String   @map("user_id") @db.Uuid
+  name      String
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz
+
+  user  User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  tasks Task[]
+
+  @@index([userId])
+  @@map("categories")
+}
+
+model Project {
+  id          String        @id @default(uuid()) @db.Uuid
+  userId      String        @map("user_id") @db.Uuid
+  name        String
+  description String?
+  status      ProjectStatus @default(ACTIVE)
+  startDate   DateTime?     @map("start_date") @db.Date
+  targetDate  DateTime?     @map("target_date") @db.Date
+  deletedAt   DateTime?     @map("deleted_at") @db.Timestamptz
+  createdAt   DateTime      @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt   DateTime      @updatedAt @map("updated_at") @db.Timestamptz
+
+  user  User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  tasks Task[]
+
+  @@index([userId, deletedAt])
+  @@map("projects")
+}
+
+model TaskSeries {
+  id               String    @id @default(uuid()) @db.Uuid
+  userId           String    @map("user_id") @db.Uuid
+  rule             Json
+  timezone         String
+  localTime        String    @map("local_time") // HH:mm
+  startDate        DateTime  @map("start_date") @db.Date
+  endDate          DateTime? @map("end_date") @db.Date
+  template         Json
+  generatedThrough DateTime? @map("generated_through") @db.Date
+  createdAt        DateTime  @default(now()) @map("created_at") @db.Timestamptz
+
+  user  User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  tasks Task[]
+
+  @@index([userId])
+  @@map("task_series")
+}
+
+model Task {
+  id               String       @id @default(uuid()) @db.Uuid
+  userId           String       @map("user_id") @db.Uuid
+  title            String
+  description      String?
+  notes            String?
+  status           TaskStatus   @default(TODO)
+  priority         TaskPriority @default(MEDIUM)
+  categoryId       String?      @map("category_id") @db.Uuid
+  projectId        String?      @map("project_id") @db.Uuid
+  dueAt            DateTime?    @map("due_at") @db.Timestamptz
+  scheduledStartAt DateTime?    @map("scheduled_start_at") @db.Timestamptz
+  scheduledEndAt   DateTime?    @map("scheduled_end_at") @db.Timestamptz
+  estimatedMinutes Int?         @map("estimated_minutes")
+  actualMinutes    Int?         @map("actual_minutes")
+  completedAt      DateTime?    @map("completed_at") @db.Timestamptz
+  seriesId         String?      @map("series_id") @db.Uuid
+  occurrenceDate   DateTime?    @map("occurrence_date") @db.Date
+  detached         Boolean      @default(false)
+  deletedAt        DateTime?    @map("deleted_at") @db.Timestamptz
+  createdAt        DateTime     @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt        DateTime     @updatedAt @map("updated_at") @db.Timestamptz
+
+  user     User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  category Category?   @relation(fields: [categoryId], references: [id], onDelete: Restrict)
+  project  Project?    @relation(fields: [projectId], references: [id], onDelete: Restrict)
+  series   TaskSeries? @relation(fields: [seriesId], references: [id], onDelete: Restrict)
+
+  @@unique([seriesId, occurrenceDate])
+  @@index([userId, status, dueAt])
+  @@index([userId, projectId])
+  @@index([userId, deletedAt])
+  @@map("tasks")
 }

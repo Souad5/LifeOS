@@ -13,6 +13,7 @@ import { SelectField } from "@/components/ui/select-field";
 import { Skeleton } from "@/components/ui/skeleton";
 import { toast } from "sonner";
 import { ConfirmDialog } from "./confirm-dialog";
+import { listGoals } from "@/features/goals/goals-api";
 import { deleteTask, listTasks, restoreTask, transitionTask } from "./planning-api";
 import { TaskForm } from "./task-form";
 
@@ -38,6 +39,12 @@ export function TasksPage() {
       setParams({}, { replace: true });
     }
   }, [params, setParams]);
+  // Goals are only fetched once the task form is open, to offer an optional goal link.
+  const goalsQ = useQuery({
+    queryKey: ["goals", "options"],
+    queryFn: () => listGoals(),
+    enabled: editing !== null,
+  });
   const refresh = () => void qc.invalidateQueries({ queryKey: ["tasks"] });
 
   const move = useMutation({
@@ -203,6 +210,7 @@ export function TasksPage() {
           {editing && (
             <TaskForm
               task={editing === "new" ? undefined : editing}
+              goals={goalsQ.data?.items.filter((g) => g.status !== "completed" && g.status !== "cancelled")}
               onSaved={() => {
                 toast.success(editing === "new" ? "Task created" : "Task updated");
                 setEditing(null);

@@ -41,10 +41,13 @@ const toLocalInput = (iso: string | null) => {
 
 export function TaskForm({
   task,
+  goals,
   onSaved,
   onClose,
 }: {
   task?: TaskDto;
+  /** When provided (and not empty), the form offers an optional goal to link the task to. */
+  goals?: { id: string; title: string }[];
   onSaved: (t: TaskDto) => void;
   onClose: () => void;
 }) {
@@ -57,6 +60,7 @@ export function TaskForm({
   const [description, setDescription] = useState(task?.description ?? "");
   const [priority, setPriority] = useState(task?.priority ?? "medium");
   const [dueAt, setDueAt] = useState(toLocalInput(task?.dueAt ?? null));
+  const [goalId, setGoalId] = useState(task?.goalId ?? "none");
   const [repeat, setRepeat] = useState<(typeof REPEAT)[number]>("none");
   const [n, setN] = useState(2);
   const [errors, setErrors] = useState<Record<string, string>>({});
@@ -90,6 +94,7 @@ export function TaskForm({
         description: description.trim() ? description : null,
         priority: priority as CreateTaskInput["priority"],
         dueAt: dueAt ? new Date(dueAt).toISOString() : null,
+        ...(goals && goals.length > 0 ? { goalId: goalId === "none" ? null : goalId } : {}),
       };
       if (task) return updateTask(task.id, base, s);
       const r = rule();
@@ -166,6 +171,21 @@ export function TaskForm({
           )}
         </Field>
       </div>
+      {goals && goals.length > 0 && (
+        <Field label="Goal (optional)">
+          {(p) => (
+            <SelectField
+              {...p}
+              value={goalId}
+              onValueChange={setGoalId}
+              options={[
+                { value: "none", label: "No goal" },
+                ...goals.map((g) => ({ value: g.id, label: g.title })),
+              ]}
+            />
+          )}
+        </Field>
+      )}
       {!isEdit && (
         <div className="grid gap-4 sm:grid-cols-2">
           <Field label="Repeat">

@@ -38,6 +38,7 @@ function mockApi(session: unknown) {
       return json({ ok: true });
     }
     if (url.includes("/habits")) return json([]);
+    if (url.includes("/goals")) return json({ items: [], nextCursor: null });
     if (url.includes("/tasks") || url.includes("/projects")) return json({ items: [], nextCursor: null });
     return json({});
   });

@@ -7,6 +7,7 @@ import { NotFoundPage } from "@/features/errors/error-pages";
 import { DashboardPage } from "@/features/dashboard/dashboard-page";
 import { ComingSoonPage } from "@/features/errors/coming-soon";
 import { NAV_ITEMS } from "@/components/shared/nav";
+import { GoalsPage } from "@/features/goals/goals-page";
 import { HabitsPage } from "@/features/habits/habits-page";
 import { ProjectsPage } from "@/features/planning/projects-page";
 import { TasksPage } from "@/features/planning/tasks-page";
@@ -59,6 +60,7 @@ export function App() {
             ))}
             <Route path="tasks" element={<TasksPage />} />
             <Route path="projects" element={<ProjectsPage />} />
+            <Route path="goals" element={<GoalsPage />} />
             <Route path="habits" element={<HabitsPage />} />
             <Route path="settings" element={<SettingsPage />} />
             <Route path="*" element={<NotFoundPage />} />

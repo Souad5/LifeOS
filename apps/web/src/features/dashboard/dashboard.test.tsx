@@ -17,6 +17,7 @@ const task = (over: Partial<TaskDto>): TaskDto => ({
   priority: "medium",
   categoryId: null,
   projectId: null,
+  goalId: null,
   dueAt: null,
   scheduledStartAt: null,
   scheduledEndAt: null,

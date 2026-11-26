@@ -55,8 +55,12 @@ describe("setup", () => {
 describe("login and sessions", () => {
   it("rejects wrong password and unknown email with the same message", async () => {
     await makeUser();
-    const wrong = await request(app).post("/api/v1/auth/login").send({ email: OWNER.email, password: "nope-nope-nope" });
-    const unknown = await request(app).post("/api/v1/auth/login").send({ email: "x@example.test", password: "nope-nope-nope" });
+    const wrong = await request(app)
+      .post("/api/v1/auth/login")
+      .send({ email: OWNER.email, password: "nope-nope-nope" });
+    const unknown = await request(app)
+      .post("/api/v1/auth/login")
+      .send({ email: "x@example.test", password: "nope-nope-nope" });
     expect(wrong.status).toBe(401);
     expect(unknown.status).toBe(401);
     expect(wrong.body.error.message).toBe(unknown.body.error.message);
@@ -93,7 +97,10 @@ describe("login and sessions", () => {
 
   it("expired sessions are rejected", async () => {
     const u = await makeUser();
-    await db.session.update({ where: { id: u.session.id }, data: { expiresAt: new Date(Date.now() - 1000) } });
+    await db.session.update({
+      where: { id: u.session.id },
+      data: { expiresAt: new Date(Date.now() - 1000) },
+    });
     const res = await request(app).get("/api/v1/settings").set("Cookie", u.cookie);
     expect(res.status).toBe(401);
   });
@@ -119,7 +126,10 @@ describe("login and sessions", () => {
     const limited = buildApp({ loginRateLimit: { windowMs: 60_000, max: 3 } });
     const codes: number[] = [];
     for (let i = 0; i < 5; i++) {
-      codes.push((await request(limited).post("/api/v1/auth/login").send({ email: "a@example.test", password: "x" })).status);
+      codes.push(
+        (await request(limited).post("/api/v1/auth/login").send({ email: "a@example.test", password: "x" }))
+          .status,
+      );
     }
     expect(codes.slice(3)).toEqual([429, 429]);
   });
@@ -152,15 +162,25 @@ describe("CSRF", () => {
 
   it("rejects a wrong token and a foreign Origin", async () => {
     const u = await makeUser();
-    const wrong = await request(app).patch("/api/v1/settings").set("Cookie", u.cookie).set("X-CSRF-Token", "bad").send({ theme: "DARK" });
+    const wrong = await request(app)
+      .patch("/api/v1/settings")
+      .set("Cookie", u.cookie)
+      .set("X-CSRF-Token", "bad")
+      .send({ theme: "DARK" });
     expect(wrong.status).toBe(403);
-    const foreign = await as(app, u).patch("/api/v1/settings").set("Origin", "https://evil.example").send({ theme: "DARK" });
+    const foreign = await as(app, u)
+      .patch("/api/v1/settings")
+      .set("Origin", "https://evil.example")
+      .send({ theme: "DARK" });
     expect(foreign.status).toBe(403);
   });
 
   it("accepts the right token and the configured Origin", async () => {
     const u = await makeUser();
-    const res = await as(app, u).patch("/api/v1/settings").set("Origin", "http://localhost:5173").send({ theme: "DARK" });
+    const res = await as(app, u)
+      .patch("/api/v1/settings")
+      .set("Origin", "http://localhost:5173")
+      .send({ theme: "DARK" });
     expect(res.status).toBe(200);
   });
 });

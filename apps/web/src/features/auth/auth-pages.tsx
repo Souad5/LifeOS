@@ -1,0 +1,112 @@
+import { zodResolver } from "@hookform/resolvers/zod";
+import { loginSchema, setupSchema, type LoginInput, type SetupInput } from "@lifeos/shared";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useState, type ReactNode } from "react";
+import { useForm } from "react-hook-form";
+import { Button } from "@/components/ui/button";
+import { Field, Input } from "@/components/ui/field";
+import { Alert } from "@/components/ui/feedback";
+import { api, ApiError, applyFieldErrors } from "@/lib/api";
+import { SESSION_KEY } from "./auth-context";
+
+function AuthLayout({ title, subtitle, children }: { title: string; subtitle: string; children: ReactNode }) {
+  return (
+    <main className="mx-auto flex min-h-dvh w-full max-w-sm flex-col justify-center px-4 py-10">
+      <p className="mb-6 text-lg font-semibold tracking-tight">LifeOS</p>
+      <h1 className="text-2xl font-semibold tracking-tight">{title}</h1>
+      <p className="mb-6 mt-1 text-muted">{subtitle}</p>
+      {children}
+    </main>
+  );
+}
+
+export function LoginPage() {
+  const qc = useQueryClient();
+  const [formError, setFormError] = useState<string | null>(null);
+  const form = useForm<LoginInput>({
+    resolver: zodResolver(loginSchema),
+    defaultValues: { email: "", password: "" },
+  });
+  const m = useMutation({
+    mutationFn: (v: LoginInput) => api("/auth/login", { method: "POST", body: v }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: SESSION_KEY }),
+    onError: (e) => {
+      if (!applyFieldErrors(e, form.setError))
+        setFormError(e instanceof ApiError ? e.message : "Sign-in failed.");
+    },
+  });
+  const { errors } = form.formState;
+  return (
+    <AuthLayout title="Sign in" subtitle="Welcome back.">
+      <form
+        noValidate
+        className="space-y-4"
+        onSubmit={form.handleSubmit((v) => {
+          setFormError(null);
+          m.mutate(v);
+        })}
+      >
+        {formError && <Alert tone="error">{formError}</Alert>}
+        <Field label="Email" error={errors.email?.message}>
+          {(p) => <Input type="email" autoComplete="username" autoFocus {...p} {...form.register("email")} />}
+        </Field>
+        <Field label="Password" error={errors.password?.message}>
+          {(p) => (
+            <Input type="password" autoComplete="current-password" {...p} {...form.register("password")} />
+          )}
+        </Field>
+        <Button type="submit" className="w-full" loading={m.isPending}>
+          Sign in
+        </Button>
+      </form>
+    </AuthLayout>
+  );
+}
+
+export function SetupPage() {
+  const qc = useQueryClient();
+  const [formError, setFormError] = useState<string | null>(null);
+  const form = useForm<SetupInput>({
+    resolver: zodResolver(setupSchema),
+    defaultValues: { email: "", password: "", displayName: "" },
+  });
+  const m = useMutation({
+    mutationFn: (v: SetupInput) =>
+      api("/auth/setup", { method: "POST", body: { ...v, displayName: v.displayName || undefined } }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: SESSION_KEY }),
+    onError: (e) => {
+      if (!applyFieldErrors(e, form.setError))
+        setFormError(e instanceof ApiError ? e.message : "Setup failed.");
+    },
+  });
+  const { errors } = form.formState;
+  return (
+    <AuthLayout
+      title="Set up LifeOS"
+      subtitle="Create the owner account for this private instance. This only works once."
+    >
+      <form
+        noValidate
+        className="space-y-4"
+        onSubmit={form.handleSubmit((v) => {
+          setFormError(null);
+          m.mutate(v);
+        })}
+      >
+        {formError && <Alert tone="error">{formError}</Alert>}
+        <Field label="Name (optional)" error={errors.displayName?.message}>
+          {(p) => <Input autoComplete="name" {...p} {...form.register("displayName")} />}
+        </Field>
+        <Field label="Email" error={errors.email?.message}>
+          {(p) => <Input type="email" autoComplete="username" {...p} {...form.register("email")} />}
+        </Field>
+        <Field label="Password" hint="At least 12 characters." error={errors.password?.message}>
+          {(p) => <Input type="password" autoComplete="new-password" {...p} {...form.register("password")} />}
+        </Field>
+        <Button type="submit" className="w-full" loading={m.isPending}>
+          Create account
+        </Button>
+      </form>
+    </AuthLayout>
+  );
+}

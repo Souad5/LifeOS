@@ -1,0 +1,59 @@
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { render, screen, waitFor } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { Field, Input } from "@/components/ui/field";
+import { LoginPage } from "./auth-pages";
+
+afterEach(() => vi.restoreAllMocks());
+
+const renderLogin = () =>
+  render(
+    <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+      <LoginPage />
+    </QueryClientProvider>,
+  );
+
+describe("Field", () => {
+  it("links label, hint and error to the control for assistive tech", () => {
+    render(
+      <Field label="Email" error="Enter a valid email">
+        {(p) => <Input {...p} />}
+      </Field>,
+    );
+    const input = screen.getByLabelText("Email");
+    expect(input).toHaveAttribute("aria-invalid", "true");
+    const err = screen.getByRole("alert");
+    expect(err).toHaveTextContent("Enter a valid email");
+    expect(input.getAttribute("aria-describedby")).toContain(err.id);
+  });
+});
+
+describe("LoginPage", () => {
+  it("shows inline validation errors and does not call the server", async () => {
+    const fetchSpy = vi.spyOn(globalThis, "fetch");
+    renderLogin();
+    await userEvent.click(screen.getByRole("button", { name: "Sign in" }));
+    expect(await screen.findAllByRole("alert")).not.toHaveLength(0);
+    expect(fetchSpy).not.toHaveBeenCalled();
+  });
+
+  it("keeps what the user typed and shows the server message when sign-in fails", async () => {
+    vi.spyOn(globalThis, "fetch").mockResolvedValue(
+      new Response(
+        JSON.stringify({
+          error: { code: "UNAUTHENTICATED", message: "Incorrect email or password", requestId: "r" },
+        }),
+        { status: 401 },
+      ),
+    );
+    renderLogin();
+    await userEvent.type(screen.getByLabelText("Email"), "me@example.test");
+    await userEvent.type(screen.getByLabelText("Password"), "wrong-password");
+    await userEvent.click(screen.getByRole("button", { name: "Sign in" }));
+    expect(await screen.findByText("Incorrect email or password")).toBeInTheDocument();
+    await waitFor(() => expect(screen.getByRole("button", { name: "Sign in" })).toBeEnabled());
+    expect(screen.getByLabelText("Email")).toHaveValue("me@example.test");
+    expect(screen.getByLabelText("Password")).toHaveValue("wrong-password");
+  });
+});

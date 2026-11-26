@@ -65,12 +65,15 @@
   --color-success-soft: var(--success-soft);
   --color-warning: var(--warning);
   --color-warning-soft: var(--warning-soft);
-  --font-sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Noto Sans", "Noto Sans Bengali", sans-serif;
+  --font-sans:
+    ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Noto Sans", "Noto Sans Bengali", sans-serif;
   --radius-control: 0.5rem;
   --radius-panel: 0.75rem;
 }
 
-html { background: var(--bg); }
+html {
+  background: var(--bg);
+}
 body {
   margin: 0;
   background: var(--bg);
@@ -82,17 +85,53 @@ body {
 }
 
 /* Interactive affordances shared across the app */
-button:not(:disabled), [role="button"]:not([aria-disabled="true"]), select:not(:disabled), summary, label[for] { cursor: pointer; }
-:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
+button:not(:disabled),
+[role="button"]:not([aria-disabled="true"]),
+select:not(:disabled),
+summary,
+label[for] {
+  cursor: pointer;
+}
+:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+}
 
-@keyframes skeleton-pulse { 50% { opacity: 0.5; } }
-.skeleton { animation: skeleton-pulse 1.6s ease-in-out infinite; background: var(--surface-muted); border-radius: var(--radius-control); }
+@keyframes skeleton-pulse {
+  50% {
+    opacity: 0.5;
+  }
+}
+.skeleton {
+  animation: skeleton-pulse 1.6s ease-in-out infinite;
+  background: var(--surface-muted);
+  border-radius: var(--radius-control);
+}
 
-@keyframes fade-in { from { opacity: 0; } }
-@keyframes slide-in-left { from { transform: translateX(-12px); opacity: 0; } }
-.anim-fade-in { animation: fade-in 120ms ease-out; }
-.anim-drawer { animation: slide-in-left 160ms ease-out; }
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes slide-in-left {
+  from {
+    transform: translateX(-12px);
+    opacity: 0;
+  }
+}
+.anim-fade-in {
+  animation: fade-in 120ms ease-out;
+}
+.anim-drawer {
+  animation: slide-in-left 160ms ease-out;
+}
 
 @media (prefers-reduced-motion: reduce) {
-  *, *::before, *::after { animation-duration: 0.001ms !important; animation-iteration-count: 1 !important; transition-duration: 0.001ms !important; }
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.001ms !important;
+  }
 }

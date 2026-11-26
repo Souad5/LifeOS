@@ -43,7 +43,10 @@ describe("error conventions", () => {
     expect(nf.status).toBe(404);
     expect(nf.body.error).toMatchObject({ code: "NOT_FOUND" });
     expect(nf.body.error.requestId).toBeTruthy();
-    const bad = await as(app, u).patch("/api/v1/settings").set("Content-Type", "application/json").send("{oops");
+    const bad = await as(app, u)
+      .patch("/api/v1/settings")
+      .set("Content-Type", "application/json")
+      .send("{oops");
     expect(bad.status).toBe(400);
     expect(bad.body.error.code).toBe("VALIDATION_ERROR");
     expect(JSON.stringify(bad.body)).not.toMatch(/SyntaxError|at \w+ \(/);

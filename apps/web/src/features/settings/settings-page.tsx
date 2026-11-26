@@ -1,0 +1,296 @@
+import { zodResolver } from "@hookform/resolvers/zod";
+import {
+  changePasswordSchema,
+  DATE_FORMATS,
+  preferencesSchema,
+  updateProfileSchema,
+  type ChangePasswordInput,
+  type Preferences,
+  type SessionInfo,
+} from "@lifeos/shared";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMemo, useState, type ReactNode } from "react";
+import { useForm } from "react-hook-form";
+import { z } from "zod";
+import { ErrorState, PageHeader } from "@/components/shared/page";
+import { Button } from "@/components/ui/button";
+import { Alert, Card, Skeleton } from "@/components/ui/feedback";
+import { Field, Input, Select } from "@/components/ui/field";
+import { SESSION_KEY, useAuth } from "@/features/auth/auth-context";
+import { api, ApiError, applyFieldErrors, setCsrfToken } from "@/lib/api";
+
+function Section({
+  title,
+  description,
+  children,
+}: {
+  title: string;
+  description?: string;
+  children: ReactNode;
+}) {
+  return (
+    <Card>
+      <h2 className="text-lg font-semibold">{title}</h2>
+      {description && <p className="mb-4 mt-0.5 text-sm text-muted">{description}</p>}
+      {!description && <div className="mb-4" />}
+      {children}
+    </Card>
+  );
+}
+
+/** Honest save feedback: shows success only after the server confirmed the write. */
+function SaveStatus({ saved, error }: { saved: boolean; error: unknown }) {
+  if (error)
+    return <Alert tone="error">{error instanceof ApiError ? error.message : "Could not save."}</Alert>;
+  if (saved) return <Alert tone="success">Saved.</Alert>;
+  return null;
+}
+
+function ProfileForm() {
+  const { user } = useAuth();
+  const qc = useQueryClient();
+  const schema = updateProfileSchema.extend({
+    displayName: z.string().trim().min(1, "Enter a name").max(80),
+  });
+  const form = useForm<{ displayName: string }>({
+    resolver: zodResolver(schema),
+    defaultValues: { displayName: user?.displayName ?? "" },
+  });
+  const m = useMutation({
+    mutationFn: (v: { displayName: string }) => api("/settings/profile", { method: "PATCH", body: v }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: SESSION_KEY }),
+    onError: (e) => applyFieldErrors(e, form.setError),
+  });
+  return (
+    <Section title="Profile">
+      <form noValidate className="max-w-sm space-y-4" onSubmit={form.handleSubmit((v) => m.mutate(v))}>
+        <Field label="Display name" error={form.formState.errors.displayName?.message}>
+          {(p) => <Input autoComplete="name" {...p} {...form.register("displayName")} />}
+        </Field>
+        <Field label="Email" hint="Your sign-in email can't be changed yet.">
+          {(p) => <Input {...p} value={user?.email ?? ""} readOnly disabled />}
+        </Field>
+        <SaveStatus
+          saved={m.isSuccess && !form.formState.isDirty}
+          error={m.error && !(m.error instanceof ApiError && m.error.fields) ? m.error : null}
+        />
+        <Button type="submit" loading={m.isPending}>
+          Save profile
+        </Button>
+      </form>
+    </Section>
+  );
+}
+
+function PreferencesForm({ prefs }: { prefs: Preferences }) {
+  const qc = useQueryClient();
+  const zones = useMemo(() => {
+    const list =
+      (Intl as unknown as { supportedValuesOf?: (k: string) => string[] }).supportedValuesOf?.("timeZone") ??
+      [];
+    return list.includes(prefs.timezone) ? list : [prefs.timezone, ...list];
+  }, [prefs.timezone]);
+  const form = useForm<Preferences>({ resolver: zodResolver(preferencesSchema), values: prefs });
+  const m = useMutation({
+    mutationFn: (v: Preferences) => api<Preferences>("/settings", { method: "PATCH", body: v }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: SESSION_KEY }),
+    onError: (e) => applyFieldErrors(e, form.setError),
+  });
+  const { errors } = form.formState;
+  const num = { setValueAs: (v: string) => Number(v) };
+  return (
+    <Section
+      title="Appearance and regional"
+      description="Time zone and formats apply to dates, calendars, reminders and reports."
+    >
+      <form
+        noValidate
+        className="grid max-w-2xl gap-4 sm:grid-cols-2"
+        onSubmit={form.handleSubmit((v) => m.mutate(v))}
+      >
+        <Field label="Theme" error={errors.theme?.message}>
+          {(p) => (
+            <Select {...p} {...form.register("theme")}>
+              <option value="LIGHT">Light</option>
+              <option value="DARK">Dark</option>
+              <option value="SYSTEM">Match system</option>
+            </Select>
+          )}
+        </Field>
+        <Field label="Time zone" error={errors.timezone?.message}>
+          {(p) => (
+            <Select {...p} {...form.register("timezone")}>
+              {zones.map((z) => (
+                <option key={z} value={z}>
+                  {z}
+                </option>
+              ))}
+            </Select>
+          )}
+        </Field>
+        <Field label="Date format" error={errors.dateFormat?.message}>
+          {(p) => (
+            <Select {...p} {...form.register("dateFormat")}>
+              {DATE_FORMATS.map((f) => (
+                <option key={f} value={f}>
+                  {f}
+                </option>
+              ))}
+            </Select>
+          )}
+        </Field>
+        <Field label="Time format" error={errors.timeFormat?.message}>
+          {(p) => (
+            <Select {...p} {...form.register("timeFormat")}>
+              <option value="H12">12-hour</option>
+              <option value="H24">24-hour</option>
+            </Select>
+          )}
+        </Field>
+        <Field label="Week starts on" error={errors.weekStartsOn?.message}>
+          {(p) => (
+            <Select {...p} {...form.register("weekStartsOn", num)}>
+              {["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"].map((d, i) => (
+                <option key={d} value={i}>
+                  {d}
+                </option>
+              ))}
+            </Select>
+          )}
+        </Field>
+        <Field label="Currency" hint="Taka (৳). Other currencies aren't supported yet.">
+          {(p) => <Input {...p} value="BDT (৳)" readOnly disabled />}
+        </Field>
+        <div className="space-y-3 sm:col-span-2">
+          <SaveStatus
+            saved={m.isSuccess && !form.formState.isDirty}
+            error={m.error && !(m.error instanceof ApiError && m.error.fields) ? m.error : null}
+          />
+          <Button type="submit" loading={m.isPending}>
+            Save settings
+          </Button>
+        </div>
+      </form>
+    </Section>
+  );
+}
+
+function PasswordForm() {
+  const qc = useQueryClient();
+  const form = useForm<ChangePasswordInput>({
+    resolver: zodResolver(changePasswordSchema),
+    defaultValues: { currentPassword: "", newPassword: "" },
+  });
+  const m = useMutation({
+    mutationFn: (v: ChangePasswordInput) => api("/auth/password", { method: "POST", body: v }),
+    onSuccess: async () => {
+      form.reset();
+      setCsrfToken(null);
+      // New session was issued server-side; refetch to pick up its CSRF token.
+      await qc.invalidateQueries({ queryKey: SESSION_KEY });
+      void qc.invalidateQueries({ queryKey: ["auth", "sessions"] });
+    },
+    onError: (e) => applyFieldErrors(e, form.setError),
+  });
+  const { errors } = form.formState;
+  return (
+    <Section title="Password" description="Changing your password signs out every other device.">
+      <form noValidate className="max-w-sm space-y-4" onSubmit={form.handleSubmit((v) => m.mutate(v))}>
+        <Field label="Current password" error={errors.currentPassword?.message}>
+          {(p) => (
+            <Input
+              type="password"
+              autoComplete="current-password"
+              {...p}
+              {...form.register("currentPassword")}
+            />
+          )}
+        </Field>
+        <Field label="New password" hint="At least 12 characters." error={errors.newPassword?.message}>
+          {(p) => (
+            <Input type="password" autoComplete="new-password" {...p} {...form.register("newPassword")} />
+          )}
+        </Field>
+        <SaveStatus
+          saved={m.isSuccess}
+          error={m.error && !(m.error instanceof ApiError && m.error.fields) ? m.error : null}
+        />
+        <Button type="submit" loading={m.isPending}>
+          Change password
+        </Button>
+      </form>
+    </Section>
+  );
+}
+
+function SessionsList() {
+  const qc = useQueryClient();
+  const q = useQuery({ queryKey: ["auth", "sessions"], queryFn: () => api<SessionInfo[]>("/auth/sessions") });
+  const [revoking, setRevoking] = useState<string | null>(null);
+  const revoke = useMutation({
+    mutationFn: (id: string) => api(`/auth/sessions/${id}`, { method: "DELETE" }),
+    onMutate: (id) => setRevoking(id),
+    onSettled: () => {
+      setRevoking(null);
+      void qc.invalidateQueries({ queryKey: ["auth", "sessions"] });
+    },
+  });
+  return (
+    <Section title="Active sessions" description="Devices currently signed in to your account.">
+      {q.isPending && (
+        <div className="space-y-2" role="status" aria-label="Loading sessions">
+          <Skeleton className="h-12" />
+          <Skeleton className="h-12" />
+        </div>
+      )}
+      {q.isError && <ErrorState error={q.error} onRetry={() => q.refetch()} />}
+      {revoke.isError && (
+        <Alert tone="error" className="mb-3">
+          Couldn't sign that session out. Try again.
+        </Alert>
+      )}
+      {q.data && (
+        <ul className="divide-y divide-border">
+          {q.data.map((s) => (
+            <li key={s.id} className="flex flex-wrap items-center justify-between gap-2 py-3">
+              <div className="min-w-0">
+                <p className="truncate text-sm font-medium">
+                  {s.userAgent ?? "Unknown device"}
+                  {s.current && (
+                    <span className="ml-2 rounded bg-accent-soft px-1.5 py-0.5 text-xs">This device</span>
+                  )}
+                </p>
+                <p className="text-xs text-muted">Last active {new Date(s.lastSeenAt).toLocaleString()}</p>
+              </div>
+              {!s.current && (
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  loading={revoking === s.id}
+                  onClick={() => revoke.mutate(s.id)}
+                >
+                  Sign out
+                </Button>
+              )}
+            </li>
+          ))}
+        </ul>
+      )}
+    </Section>
+  );
+}
+
+export function SettingsPage() {
+  const { preferences } = useAuth();
+  return (
+    <>
+      <PageHeader title="Settings" description="Your profile, preferences and account security." />
+      <div className="space-y-5">
+        <ProfileForm />
+        {preferences && <PreferencesForm prefs={preferences} />}
+        <PasswordForm />
+        <SessionsList />
+      </div>
+    </>
+  );
+}

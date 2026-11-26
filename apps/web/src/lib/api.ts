@@ -40,12 +40,20 @@ export async function api<T>(
     throw new ApiError("NETWORK_ERROR", "Can't reach the server. Check your connection and try again.", 0);
   }
 
-  const json = (await res.json().catch(() => null)) as { data?: T } & Partial<ApiErrorBody> | null;
+  const json = (await res.json().catch(() => null)) as ({ data?: T } & Partial<ApiErrorBody>) | null;
   if (!res.ok) {
     const e = json?.error;
-    throw new ApiError(e?.code ?? "INTERNAL_ERROR", e?.message ?? "Something went wrong.", res.status, e?.fields, e?.requestId);
+    throw new ApiError(
+      e?.code ?? "INTERNAL_ERROR",
+      e?.message ?? "Something went wrong.",
+      res.status,
+      e?.fields,
+      e?.requestId,
+    );
   }
-  return (json as { data: T }).data;
+  if (!json || !("data" in json))
+    throw new ApiError("INTERNAL_ERROR", "Unexpected response from the server.", res.status);
+  return json.data as T;
 }
 
 /** Applies server field errors onto a react-hook-form instance; returns true if any were applied. */

@@ -1,0 +1,36 @@
+# LifeOS
+
+Private, single-user personal management app (tasks, calendar, finance, goals, habits, wellness, journal, reminders, reports).
+Defaults: English UI, BDT (৳), `Asia/Dhaka`.
+
+## Stack
+
+React + Vite + Tailwind (apps/web) · Express + Prisma + PostgreSQL (apps/api) · shared Zod contracts (packages/shared).
+
+## Run locally
+
+```bash
+pnpm install
+cp .env.example .env        # then set SESSION_SECRET to a long random string
+pnpm db:up                  # PostgreSQL 16 in Docker (port 5433; also creates lifeos_test)
+pnpm db:deploy              # apply migrations to the dev database
+DATABASE_URL=$TEST_DATABASE_URL pnpm db:deploy   # apply migrations to the test database
+pnpm dev:api                # http://localhost:4000
+pnpm dev:web                # http://localhost:5173 (proxies /api)
+```
+
+Open the web app: the first visit shows the one-time owner setup page.
+
+## Quality gates
+
+```bash
+pnpm typecheck && pnpm lint && pnpm test
+```
+
+API tests use the real `lifeos_test` database and refuse to run against anything not named `*_test`.
+
+## Docs
+
+- `docs/rules.md` – business rules (money, time, transfers, refunds, debts, goals, habits, reports)
+- `docs/api.md` – API conventions (envelopes, errors, auth, CSRF, idempotency)
+- `docs/PROGRESS.md` – phase status and what's next

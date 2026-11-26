@@ -49,7 +49,12 @@ export function authRoutes(ctx: AppContext, opts: AuthRouteOptions) {
     });
 
   const clearCookie = (res: Response) =>
-    res.clearCookie(SESSION_COOKIE, { httpOnly: true, secure: ctx.config.isProd, sameSite: "lax", path: "/" });
+    res.clearCookie(SESSION_COOKIE, {
+      httpOnly: true,
+      secure: ctx.config.isProd,
+      sameSite: "lax",
+      path: "/",
+    });
 
   router.get(
     "/session",

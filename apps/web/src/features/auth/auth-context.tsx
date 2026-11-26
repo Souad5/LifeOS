@@ -1,0 +1,89 @@
+import type { AuthSessionState, AuthUser, Preferences } from "@lifeos/shared";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { createContext, useContext, useEffect, type ReactNode } from "react";
+import { Skeleton } from "@/components/ui/feedback";
+import { ErrorState } from "@/components/shared/page";
+import { api, setCsrfToken } from "@/lib/api";
+
+export const SESSION_KEY = ["auth", "session"] as const;
+
+interface AuthValue {
+  user: AuthUser | null;
+  preferences: Preferences | null;
+  logout: () => void;
+  loggingOut: boolean;
+}
+const AuthContext = createContext<AuthValue | null>(null);
+export const useAuth = () => {
+  const v = useContext(AuthContext);
+  if (!v) throw new Error("useAuth must be used inside <AuthGate>");
+  return v;
+};
+
+export const useSessionState = () =>
+  useQuery({
+    queryKey: SESSION_KEY,
+    queryFn: async () => {
+      const s = await api<AuthSessionState>("/auth/session");
+      setCsrfToken(s.authenticated ? s.csrfToken : null);
+      return s;
+    },
+    staleTime: 60_000,
+    retry: false,
+  });
+
+function applyTheme(theme: Preferences["theme"] | undefined) {
+  const root = document.documentElement;
+  const dark =
+    theme === "DARK" || (theme === "SYSTEM" && window.matchMedia?.("(prefers-color-scheme: dark)").matches);
+  root.dataset.theme = dark ? "dark" : "light";
+}
+
+export function AuthProvider({
+  children,
+  state,
+}: {
+  children: ReactNode;
+  state: Extract<AuthSessionState, { authenticated: true }>;
+}) {
+  const qc = useQueryClient();
+  const out = useMutation({
+    mutationFn: () => api("/auth/logout", { method: "POST" }),
+    onSettled: () => {
+      setCsrfToken(null);
+      void qc.clear();
+      void qc.invalidateQueries({ queryKey: SESSION_KEY });
+    },
+  });
+  useEffect(() => applyTheme(state.preferences.theme), [state.preferences.theme]);
+  return (
+    <AuthContext.Provider
+      value={{
+        user: state.user,
+        preferences: state.preferences,
+        logout: () => out.mutate(),
+        loggingOut: out.isPending,
+      }}
+    >
+      {children}
+    </AuthContext.Provider>
+  );
+}
+
+export function FullPageLoading() {
+  return (
+    <div className="mx-auto mt-24 w-full max-w-sm space-y-3 px-4" role="status" aria-label="Loading">
+      <Skeleton className="h-8 w-32" />
+      <Skeleton className="h-10" />
+      <Skeleton className="h-10" />
+    </div>
+  );
+}
+
+export function FullPageError({ error, retry }: { error: unknown; retry: () => void }) {
+  return (
+    <div className="mx-auto mt-24 w-full max-w-sm px-4">
+      <ErrorState error={error} onRetry={retry} />
+    </div>
+  );
+}

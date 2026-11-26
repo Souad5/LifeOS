@@ -10,10 +10,14 @@ describe("runIdempotent", () => {
     const u = await makeUser();
     let runs = 0;
     const call = () =>
-      runIdempotent(db, { userId: u.user.id, key: "k1", operation: "test.create", payload: { a: 1 } }, async () => {
-        runs++;
-        return { status: 201, body: { id: "abc" } };
-      });
+      runIdempotent(
+        db,
+        { userId: u.user.id, key: "k1", operation: "test.create", payload: { a: 1 } },
+        async () => {
+          runs++;
+          return { status: 201, body: { id: "abc" } };
+        },
+      );
     const first = await call();
     const second = await call();
     expect(runs).toBe(1);
@@ -38,7 +42,10 @@ describe("runIdempotent", () => {
   it("rejects reuse of a key with a different payload", async () => {
     const u = await makeUser();
     const run = (payload: unknown) =>
-      runIdempotent(db, { userId: u.user.id, key: "k2", operation: "op", payload }, async () => ({ status: 201, body: {} }));
+      runIdempotent(db, { userId: u.user.id, key: "k2", operation: "op", payload }, async () => ({
+        status: 201,
+        body: {},
+      }));
     await run({ amount: 100 });
     await expect(run({ amount: 999 })).rejects.toMatchObject({ code: "IDEMPOTENCY_KEY_REUSED" });
   });

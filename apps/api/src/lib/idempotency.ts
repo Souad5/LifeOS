@@ -5,7 +5,9 @@ import { AppError } from "./errors";
 const TTL_MS = 24 * 60 * 60 * 1000;
 
 export const fingerprint = (payload: unknown): string =>
-  createHash("sha256").update(JSON.stringify(payload ?? null)).digest("hex");
+  createHash("sha256")
+    .update(JSON.stringify(payload ?? null))
+    .digest("hex");
 
 export interface IdempotentResult<T> {
   status: number;

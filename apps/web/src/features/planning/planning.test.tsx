@@ -128,8 +128,22 @@ describe("TaskForm", () => {
 });
 
 describe("navigation", () => {
-  it("lists Tasks and Projects only among planning items", () => {
-    const plan = NAV_GROUPS.find((g) => g.label === "Plan");
-    expect(plan?.items.map((i) => i.label)).toEqual(["Tasks", "Projects"]);
+  it("lists the planned sections in order, marking the unbuilt ones as soon", () => {
+    const items = NAV_GROUPS.flatMap((g) => g.items);
+    expect(items.map((i) => i.label)).toEqual([
+      "Dashboard",
+      "Today & Calendar",
+      "Tasks & Projects",
+      "Goals & Milestones",
+      "Habits",
+      "Finance",
+      "Health & Wellness",
+      "Journal & Notes",
+      "Analytics & Reports",
+      "Notifications",
+      "Settings",
+    ]);
+    const built = items.filter((i) => !i.soon).map((i) => i.label);
+    expect(built).toEqual(["Dashboard", "Tasks & Projects", "Habits", "Settings"]);
   });
 });

@@ -37,6 +37,7 @@ function mockApi(session: unknown) {
       current = authed;
       return json({ ok: true });
     }
+    if (url.includes("/habits")) return json([]);
     if (url.includes("/tasks") || url.includes("/projects")) return json({ items: [], nextCursor: null });
     return json({});
   });
@@ -86,11 +87,11 @@ describe("route protection", () => {
     expect(where()).toBe("/projects");
   });
 
-  it("moves a signed-in user away from /login to the tasks page", async () => {
+  it("moves a signed-in user away from /login to the dashboard", async () => {
     mockApi(authed);
     renderAt("/login");
-    expect(await screen.findByRole("heading", { name: "Tasks" })).toBeInTheDocument();
-    expect(where()).toBe("/tasks");
+    expect(await screen.findByRole("heading", { name: "Hello, Me" })).toBeInTheDocument();
+    expect(where()).toBe("/dashboard");
   });
 });
 
@@ -128,8 +129,8 @@ describe("error pages", () => {
     renderAt("/nope");
     expect(await screen.findByRole("heading", { name: "Page not found" })).toBeInTheDocument();
     expect(screen.getByText("404")).toBeInTheDocument();
-    await userEvent.click(screen.getByRole("link", { name: "Go to Tasks" }));
-    expect(await screen.findByRole("heading", { name: "Tasks" })).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("link", { name: "Go to Dashboard" }));
+    expect(await screen.findByRole("heading", { name: "Hello, Me" })).toBeInTheDocument();
   });
 
   it("catches a crashing component, shows an error page, and can recover", async () => {
@@ -154,6 +155,40 @@ describe("error pages", () => {
   });
 });
 
+describe("sections that are not built yet", () => {
+  it("says so plainly, with no fake controls, and every other section is reachable from the sidebar", async () => {
+    mockApi(authed);
+    renderAt("/finance");
+    expect(await screen.findByRole("heading", { name: "Finance" })).toBeInTheDocument();
+    expect(screen.getByText("Coming soon")).toBeInTheDocument();
+    expect(screen.getByText(/isn't built yet/)).toBeInTheDocument();
+    const side = screen.getByRole("navigation", { name: "Main" });
+    for (const name of [
+      "Dashboard",
+      "Today & Calendar",
+      "Tasks & Projects",
+      "Goals & Milestones",
+      "Habits",
+      "Finance",
+      "Health & Wellness",
+      "Journal & Notes",
+      "Analytics & Reports",
+      "Notifications",
+      "Settings",
+    ]) {
+      expect(within(side).getByRole("link", { name: new RegExp(name) })).toBeInTheDocument();
+    }
+  });
+
+  it("Tasks & Projects pages are linked by tabs", async () => {
+    mockApi(authed);
+    renderAt("/projects");
+    const tabs = await screen.findByRole("navigation", { name: "Tasks and projects" });
+    expect(within(tabs).getByRole("link", { name: "Tasks" })).toHaveAttribute("href", "/tasks");
+    expect(within(tabs).getByRole("link", { name: "Projects" })).toHaveAttribute("aria-current", "page");
+  });
+});
+
 describe("navbar and sidebar", () => {
   const calls = () =>
     (globalThis.fetch as unknown as { mock: { calls: [string, RequestInit?][] } }).mock.calls;
@@ -162,10 +197,11 @@ describe("navbar and sidebar", () => {
     mockApi(authed);
     renderAt("/projects");
     const banner = (await screen.findAllByRole("banner"))[0]!;
-    expect(within(banner).getByText("Projects")).toBeInTheDocument();
+    expect(within(banner).getByText("Tasks & Projects")).toBeInTheDocument();
     const side = screen.getByRole("navigation", { name: "Main" });
-    expect(within(side).getByRole("link", { name: "Tasks" })).toHaveAttribute("href", "/tasks");
-    expect(within(side).getByRole("link", { name: "Projects" })).toHaveAttribute("aria-current", "page");
+    const link = within(side).getByRole("link", { name: "Tasks & Projects" });
+    expect(link).toHaveAttribute("href", "/tasks");
+    expect(link).toHaveAttribute("data-active", "true"); // /projects belongs to this item
   });
 
   it("sidebar has a brand header, grouped sections, and a user card", async () => {
@@ -189,7 +225,9 @@ describe("navbar and sidebar", () => {
     await userEvent.click(toggle);
     expect(root()).toHaveAttribute("data-state", "collapsed");
     expect(
-      within(screen.getByRole("navigation", { name: "Main" })).getByRole("link", { name: "Projects" }),
+      within(screen.getByRole("navigation", { name: "Main" })).getByRole("link", {
+        name: "Tasks & Projects",
+      }),
     ).toBeInTheDocument();
     await userEvent.click(toggle);
     expect(root()).toHaveAttribute("data-state", "expanded");

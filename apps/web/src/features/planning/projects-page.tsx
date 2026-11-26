@@ -1,3 +1,4 @@
+import { PlanTabs } from "./plan-tabs";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Plus, Trash2 } from "lucide-react";
 import { useRef, useState } from "react";
@@ -39,6 +40,7 @@ export function ProjectsPage() {
 
   return (
     <>
+      <PlanTabs />
       <PageHeader title="Projects" description="Group related tasks into a body of work." />
       <Card className="mb-6">
         <CardContent>

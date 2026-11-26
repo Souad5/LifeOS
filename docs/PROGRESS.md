@@ -21,6 +21,10 @@ Known gaps: no scheduler for generation yet (it runs on list/create/edit; Phase 
 
 Delivered: habits (yes/no, quantity, duration; daily / chosen weekdays / every N days), one check-in per habit per local day with corrections, skip days, adherence and streaks per docs/rules.md (unscheduled and skipped days excluded, null instead of 0% when nothing was eligible), 30-day adherence, 7-day strip; Habits page with check-in, create and delete. Tests: 10 logic + 14 API + 8 web.
 
+## Navigation + dashboard
+
+Sidebar now follows the product map: Dashboard · Today & Calendar · Tasks & Projects · Goals & Milestones · Habits · Finance · Health & Wellness · Journal & Notes · Analytics & Reports · Notifications · Settings. Unbuilt sections show a "Soon" tag and an honest "Coming soon" page (no fake controls). Dashboard shows real data from tasks (due today, overdue) and habits (today); more widgets arrive with each module.
+
 ## Not built yet (PRD modules, in planned order)
 
 1. Goals + milestones (Phase 3)  2. Calendar + events (Phase 3)  3. Finance: accounts, transactions, transfers, budgets, savings, debts (Phase 4)  4. Wellness, journal, reminders + scheduler, dashboard (Phase 5)  5. Weekly/monthly reports, data export, backup/restore, accessibility and responsive audit (Phase 6).

@@ -1,4 +1,5 @@
 import type { TaskDto, TaskScope } from "@lifeos/shared";
+import { PlanTabs } from "./plan-tabs";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { AlertTriangle, Check, Pencil, RotateCcw, Trash2 } from "lucide-react";
 import { useEffect, useState } from "react";
@@ -77,6 +78,7 @@ export function TasksPage() {
 
   return (
     <>
+      <PlanTabs />
       <PageHeader title="Tasks" description="Everything on your plate, with what's overdue called out." />
       <div className="mb-4 max-w-xs">
         <SelectField

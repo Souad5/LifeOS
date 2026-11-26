@@ -17,20 +17,21 @@ import {
   SidebarGroupLabel,
   SidebarHeader,
   SidebarMenu,
+  SidebarMenuBadge,
   SidebarMenuButton,
   SidebarMenuItem,
   SidebarRail,
   useSidebar,
 } from "@/components/ui/sidebar";
 import { useAuth } from "@/features/auth/auth-context";
-import { NAV_GROUPS } from "./nav";
+import { NAV_GROUPS, isItemActive } from "./nav";
 
 function Brand() {
   return (
     <SidebarMenu>
       <SidebarMenuItem>
         <SidebarMenuButton size="lg" asChild tooltip="LifeOS">
-          <Link to="/tasks">
+          <Link to="/dashboard">
             <span className="flex aspect-square size-8 items-center justify-center rounded-lg bg-sidebar-primary text-sm font-semibold text-sidebar-primary-foreground">
               L
             </span>
@@ -110,20 +111,20 @@ export function AppSidebar() {
               <SidebarGroupLabel>{g.label}</SidebarGroupLabel>
               <SidebarGroupContent>
                 <SidebarMenu>
-                  {g.items.map(({ to, label, icon: Icon }) => (
-                    <SidebarMenuItem key={to}>
-                      <SidebarMenuButton
-                        asChild
-                        tooltip={label}
-                        isActive={pathname === to || pathname.startsWith(`${to}/`)}
-                      >
-                        <NavLink to={to} onClick={() => isMobile && setOpenMobile(false)}>
-                          <Icon aria-hidden />
-                          <span>{label}</span>
-                        </NavLink>
-                      </SidebarMenuButton>
-                    </SidebarMenuItem>
-                  ))}
+                  {g.items.map((item) => {
+                    const { to, label, icon: Icon, soon } = item;
+                    return (
+                      <SidebarMenuItem key={to}>
+                        <SidebarMenuButton asChild tooltip={label} isActive={isItemActive(item, pathname)}>
+                          <NavLink to={to} onClick={() => isMobile && setOpenMobile(false)}>
+                            <Icon aria-hidden />
+                            <span>{label}</span>
+                          </NavLink>
+                        </SidebarMenuButton>
+                        {soon && <SidebarMenuBadge className="text-[10px] uppercase">Soon</SidebarMenuBadge>}
+                      </SidebarMenuItem>
+                    );
+                  })}
                 </SidebarMenu>
               </SidebarGroupContent>
             </SidebarGroup>

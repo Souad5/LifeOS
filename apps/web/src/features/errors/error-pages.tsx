@@ -19,7 +19,7 @@ export function NotFoundPage() {
       <p className="text-sm text-muted-foreground">That page doesn't exist or may have moved.</p>
       <p className="sr-only">Error 404</p>
       <Button asChild className="mt-2">
-        <Link to="/tasks">Go to Tasks</Link>
+        <Link to="/dashboard">Go to Dashboard</Link>
       </Button>
     </Centered>
   );

@@ -1,0 +1,175 @@
+import type { HabitDto, TaskDto } from "@lifeos/shared";
+import { useQuery } from "@tanstack/react-query";
+import { AlertTriangle, ArrowRight } from "lucide-react";
+import type { ReactNode } from "react";
+import { Link } from "react-router-dom";
+import { ErrorState, PageHeader } from "@/components/shared/page";
+import { Badge } from "@/components/ui/badge";
+import { Card, CardAction, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Skeleton } from "@/components/ui/skeleton";
+import { useAuthOptional } from "@/features/auth/auth-context";
+import { listHabits } from "@/features/habits/habits-api";
+import { listTasks } from "@/features/planning/planning-api";
+import { todayRange } from "@/lib/tz";
+
+const DEFAULT_TZ = "Asia/Dhaka";
+const time = (iso: string, tz: string) =>
+  new Intl.DateTimeFormat(undefined, { hour: "numeric", minute: "2-digit", timeZone: tz }).format(
+    new Date(iso),
+  );
+
+function Widget({
+  title,
+  to,
+  linkLabel,
+  state,
+  empty,
+  children,
+}: {
+  title: string;
+  to: string;
+  linkLabel: string;
+  state: { isPending: boolean; isError: boolean; error: unknown; refetch: () => unknown };
+  empty: { when: boolean; title: string };
+  children: ReactNode;
+}) {
+  return (
+    <Card role="region" aria-label={title}>
+      <CardHeader>
+        <CardTitle className="text-base">{title}</CardTitle>
+        <CardAction>
+          <Link
+            to={to}
+            className="inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground"
+          >
+            {linkLabel} <ArrowRight className="size-3.5" aria-hidden />
+          </Link>
+        </CardAction>
+      </CardHeader>
+      <CardContent>
+        {state.isPending && (
+          <div className="space-y-2" aria-busy="true">
+            <Skeleton className="h-6" />
+            <Skeleton className="h-6" />
+          </div>
+        )}
+        {state.isError && <ErrorState error={state.error} onRetry={() => void state.refetch()} />}
+        {!state.isPending && !state.isError && empty.when && (
+          <p className="py-4 text-center text-sm text-muted-foreground">{empty.title}</p>
+        )}
+        {!state.isPending && !state.isError && !empty.when && children}
+      </CardContent>
+    </Card>
+  );
+}
+
+export function DashboardPage() {
+  const auth = useAuthOptional();
+  const tz = auth?.preferences?.timezone ?? DEFAULT_TZ;
+  const range = todayRange(tz);
+
+  const todayQ = useQuery({
+    queryKey: ["tasks", "dashboard-today", range.from],
+    queryFn: () => listTasks({ dueFrom: range.from, dueTo: range.to, sort: "dueAt" }),
+  });
+  const overdueQ = useQuery({
+    queryKey: ["tasks", "dashboard-overdue"],
+    queryFn: () => listTasks({ overdue: true, sort: "dueAt" }),
+  });
+  const habitsQ = useQuery({ queryKey: ["habits"], queryFn: listHabits });
+
+  const today: TaskDto[] = (todayQ.data?.items ?? []).filter((t) => t.status !== "cancelled");
+  const doneToday = today.filter((t) => t.status === "completed").length;
+  const scheduled: HabitDto[] = (habitsQ.data ?? []).filter((h) => h.todayScheduled);
+  const habitsDone = scheduled.filter((h) => h.todayLog?.status === "completed").length;
+
+  const name = auth?.user?.displayName;
+  const dateLabel = new Intl.DateTimeFormat(undefined, {
+    weekday: "long",
+    day: "numeric",
+    month: "long",
+    timeZone: tz,
+  }).format(new Date());
+
+  return (
+    <>
+      <PageHeader title={name ? `Hello, ${name}` : "Dashboard"} description={dateLabel} />
+      <div className="grid gap-4 lg:grid-cols-2">
+        <Widget
+          title="Today's tasks"
+          to="/tasks"
+          linkLabel="All tasks"
+          state={todayQ}
+          empty={{ when: today.length === 0, title: "Nothing due today" }}
+        >
+          <p className="mb-3 text-sm text-muted-foreground">
+            {doneToday} of {today.length} done
+          </p>
+          <ul className="space-y-2">
+            {today.map((t) => (
+              <li key={t.id} className="flex items-center justify-between gap-2 text-sm">
+                <span
+                  className={t.status === "completed" ? "text-muted-foreground line-through" : "font-medium"}
+                >
+                  {t.title}
+                </span>
+                {t.dueAt && (
+                  <span className="shrink-0 text-xs text-muted-foreground">{time(t.dueAt, tz)}</span>
+                )}
+              </li>
+            ))}
+          </ul>
+        </Widget>
+
+        <Widget
+          title="Overdue"
+          to="/tasks"
+          linkLabel="Review"
+          state={overdueQ}
+          empty={{ when: (overdueQ.data?.items.length ?? 0) === 0, title: "Nothing overdue" }}
+        >
+          <ul className="space-y-2">
+            {overdueQ.data?.items.map((t) => (
+              <li key={t.id} className="flex items-center justify-between gap-2 text-sm">
+                <span className="font-medium">{t.title}</span>
+                <Badge variant="outline" className="shrink-0 gap-1 text-destructive">
+                  <AlertTriangle className="size-3" aria-hidden /> Overdue
+                </Badge>
+              </li>
+            ))}
+          </ul>
+        </Widget>
+
+        <Widget
+          title="Habits today"
+          to="/habits"
+          linkLabel="Check in"
+          state={habitsQ}
+          empty={{ when: scheduled.length === 0, title: "No habits scheduled today" }}
+        >
+          <p className="mb-3 text-sm text-muted-foreground">
+            {habitsDone} of {scheduled.length} done
+          </p>
+          <ul className="space-y-2">
+            {scheduled.map((h) => (
+              <li key={h.id} className="flex items-center justify-between gap-2 text-sm">
+                <span
+                  className={
+                    h.todayLog?.status === "completed" ? "text-muted-foreground line-through" : "font-medium"
+                  }
+                >
+                  {h.title}
+                </span>
+                {h.stats.currentStreak > 0 && (
+                  <span className="shrink-0 text-xs text-muted-foreground">
+                    {h.stats.currentStreak}-day streak
+                  </span>
+                )}
+              </li>
+            ))}
+          </ul>
+        </Widget>
+      </div>
+    </>
+  );
+}

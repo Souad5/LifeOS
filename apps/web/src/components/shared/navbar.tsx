@@ -6,12 +6,12 @@ import { Separator } from "@/components/ui/separator";
 import { SidebarTrigger } from "@/components/ui/sidebar";
 import { SESSION_KEY, useAuth } from "@/features/auth/auth-context";
 import { api } from "@/lib/api";
-import { NAV_GROUPS } from "./nav";
+import { NAV_GROUPS, isItemActive } from "./nav";
 
 /** The nav group and item for this URL, shown as a breadcrumb. */
 const crumbs = (pathname: string) => {
   for (const g of NAV_GROUPS) {
-    const item = g.items.find((i) => pathname === i.to || pathname.startsWith(`${i.to}/`));
+    const item = g.items.find((i) => isItemActive(i, pathname));
     if (item) return { group: g.label, page: item.label };
   }
   return { group: null, page: "LifeOS" };

@@ -20,6 +20,9 @@ export const useAuth = () => {
   return v;
 };
 
+/** Like useAuth, but returns null outside <AuthProvider> (e.g. in isolated component tests). */
+export const useAuthOptional = () => useContext(AuthContext);
+
 export const useSessionState = () =>
   useQuery({
     queryKey: SESSION_KEY,

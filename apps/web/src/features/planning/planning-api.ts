@@ -18,6 +18,8 @@ export interface TaskFilters {
   priority?: string;
   projectId?: string;
   overdue?: boolean;
+  dueFrom?: string;
+  dueTo?: string;
   q?: string;
   sort?: string;
 }

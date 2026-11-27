@@ -23,6 +23,7 @@ export interface TaskFilters {
   dueTo?: string;
   q?: string;
   sort?: string;
+  cursor?: string;
 }
 
 const qs = (params: Record<string, string | number | boolean | undefined>) => {

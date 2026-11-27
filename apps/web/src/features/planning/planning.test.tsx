@@ -65,6 +65,36 @@ describe("TasksPage", () => {
     expect(f).toHaveBeenCalledTimes(2);
   });
 
+  it("loads more tasks instead of stopping at the first page", async () => {
+    vi.spyOn(globalThis, "fetch").mockImplementation(async (input) => {
+      const url = String(input);
+      if (url.includes("cursor=c2"))
+        return json({
+          items: [task({ id: "22222222-2222-4222-8222-222222222222", title: "Second page" })],
+          nextCursor: null,
+        });
+      return json({ items: [task({ title: "First page" })], nextCursor: "c2" });
+    });
+    wrap(<TasksPage />);
+    await screen.findByText("First page");
+    await userEvent.click(screen.getByRole("button", { name: "Load more tasks" }));
+    expect(await screen.findByText("Second page")).toBeInTheDocument();
+    expect(screen.getByText("First page")).toBeInTheDocument();
+  });
+
+  it("opens on overdue tasks when linked with ?filter=overdue", async () => {
+    const f = vi.spyOn(globalThis, "fetch").mockResolvedValue(json({ items: [], nextCursor: null }));
+    render(
+      <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+        <MemoryRouter initialEntries={["/tasks?filter=overdue"]}>
+          <TasksPage />
+        </MemoryRouter>
+      </QueryClientProvider>,
+    );
+    await screen.findByText("No tasks yet");
+    expect(f.mock.calls.some(([u]) => String(u).includes("overdue=true"))).toBe(true);
+  });
+
   it("shows each repeating task once by default, and can show every occurrence", async () => {
     const f = vi.spyOn(globalThis, "fetch").mockResolvedValue(json({ items: [], nextCursor: null }));
     wrap(<TasksPage />);

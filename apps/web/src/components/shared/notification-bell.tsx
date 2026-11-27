@@ -45,7 +45,9 @@ export function NotificationBell() {
         )}
         {overdueTasks > 0 && (
           <DropdownMenuItem asChild>
-            <Link to="/tasks">{plural(overdueTasks, "task is overdue", "tasks are overdue")}</Link>
+            <Link to="/tasks?filter=overdue">
+              {plural(overdueTasks, "task is overdue", "tasks are overdue")}
+            </Link>
           </DropdownMenuItem>
         )}
       </DropdownMenuContent>

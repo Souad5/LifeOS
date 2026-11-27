@@ -9,7 +9,7 @@ import { useAuthOptional } from "@/features/auth/auth-context";
 import { getCalendar } from "@/features/calendar/calendar-api";
 import { time as fmtTime, shortDate } from "@/features/calendar/format";
 import { eventDates, addDays } from "@/lib/calendar";
-import { getSummary } from "@/features/finance/finance-api";
+import { getSummary, listRecurring } from "@/features/finance/finance-api";
 import { listHabits } from "@/features/habits/habits-api";
 import { listTasks } from "@/features/planning/planning-api";
 import { todayIn, todayRange } from "@/lib/tz";
@@ -88,6 +88,8 @@ export function DashboardPage() {
         .map((d) => ({ e, d })),
     )
     .sort((a, b) => a.d.localeCompare(b.d) || (a.e.startsAt ?? "").localeCompare(b.e.startsAt ?? ""));
+  const billsQ = useQuery({ queryKey: ["finance", "recurring"], queryFn: listRecurring });
+  const dueBills = Array.isArray(billsQ.data) ? billsQ.data.filter((r) => r.due) : [];
   const month = todayDate.slice(0, 7);
   const moneyQ = useQuery({ queryKey: ["finance", "summary", month], queryFn: () => getSummary(month) });
 
@@ -212,6 +214,27 @@ export function DashboardPage() {
                     {shortDate(d)}
                     <br />
                     {e.allDay ? "All day" : fmtTime(e.startsAt!, tz, true)}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          </Widget>
+          <Widget
+            title="Bills and salary due"
+            to="/finance/recurring"
+            linkLabel="Recurring"
+            state={billsQ}
+            empty={{ when: dueBills.length === 0, title: "Nothing due" }}
+          >
+            <ul className="space-y-2">
+              {dueBills.map((r) => (
+                <li key={r.id} className="flex items-center justify-between gap-2 text-sm">
+                  <span className="min-w-0 truncate font-medium">{r.description}</span>
+                  <span
+                    className={`shrink-0 text-xs tabular-nums ${r.type === "income" ? "text-success" : "text-muted-foreground"}`}
+                  >
+                    {r.type === "income" ? "+" : "-"}
+                    {formatMoney(r.amountMinor)}
                   </span>
                 </li>
               ))}

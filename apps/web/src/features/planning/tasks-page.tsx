@@ -1,6 +1,6 @@
 import type { TaskDto, TaskScope } from "@lifeos/shared";
 import { PlanTabs } from "./plan-tabs";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { AlertTriangle, Ban, Pencil, RotateCcw, Trash2 } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useSearchParams } from "react-router-dom";
@@ -25,21 +25,26 @@ const fmt = (iso: string) =>
 export function TasksPage() {
   const qc = useQueryClient();
   const [params, setParams] = useSearchParams();
-  const [status, setStatus] = useState("all");
+  const [status, setStatus] = useState(params.get("filter") === "overdue" ? "overdue" : "all");
   const [allRepeats, setAllRepeats] = useState(false);
   const [editing, setEditing] = useState<TaskDto | "new" | null>(null);
   const [deleting, setDeleting] = useState<TaskDto | null>(null);
   const [undo, setUndo] = useState<TaskDto | null>(null);
 
-  const q = useQuery({
+  const q = useInfiniteQuery({
     queryKey: ["tasks", { status, allRepeats }],
-    queryFn: () =>
+    initialPageParam: undefined as string | undefined,
+    queryFn: ({ pageParam }) =>
       listTasks({
-        status: status === "all" ? undefined : status,
+        status: status === "all" || status === "overdue" ? undefined : status,
+        overdue: status === "overdue" ? true : undefined,
         sort: "dueAt",
         groupRepeats: allRepeats ? undefined : true,
+        cursor: pageParam,
       }),
+    getNextPageParam: (last) => last.nextCursor ?? undefined,
   });
+  const items = q.data?.pages.flatMap((p) => p.items) ?? [];
   // The navbar's quick-add button links here with ?new=1; open the form once, then tidy the URL.
   useEffect(() => {
     if (params.get("new") === "1") {
@@ -103,6 +108,7 @@ export function TasksPage() {
             onValueChange={setStatus}
             options={[
               { value: "all", label: "All statuses" },
+              { value: "overdue", label: "Overdue" },
               { value: "todo", label: "To do" },
               { value: "in_progress", label: "In progress" },
               { value: "completed", label: "Completed" },
@@ -139,16 +145,16 @@ export function TasksPage() {
         </div>
       )}
       {q.isError && <ErrorState error={q.error} onRetry={() => void q.refetch()} />}
-      {q.data && q.data.items.length === 0 && (
+      {q.data && items.length === 0 && (
         <EmptyState
           title="No tasks yet"
           description="Add your first task to start planning your day."
           action={<Button onClick={() => setEditing("new")}>New task</Button>}
         />
       )}
-      {q.data && q.data.items.length > 0 && (
+      {q.data && items.length > 0 && (
         <ul className="divide-y border-y">
-          {q.data.items.map((t) => (
+          {items.map((t) => (
             <li key={t.id} className="flex items-start gap-3 py-3">
               <Checkbox
                 className="mt-0.5"
@@ -219,6 +225,13 @@ export function TasksPage() {
             </li>
           ))}
         </ul>
+      )}
+      {q.hasNextPage && (
+        <div className="mt-4 flex justify-center">
+          <Button variant="outline" loading={q.isFetchingNextPage} onClick={() => void q.fetchNextPage()}>
+            Load more tasks
+          </Button>
+        </div>
       )}
 
       <Dialog open={editing !== null} onOpenChange={(o) => !o && setEditing(null)}>

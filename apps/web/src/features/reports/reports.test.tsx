@@ -44,10 +44,12 @@ describe("ReportsPage", () => {
   it("shows money by month with the numbers written out, savings rate, categories, tasks and habits", async () => {
     vi.spyOn(globalThis, "fetch").mockResolvedValue(json(report()));
     renderPage();
-    const money = await screen.findByRole("region", { name: "Income and spending" });
-    expect(within(money).getByText("Nov 26")).toBeInTheDocument();
-    expect(within(money).getByText(/saved 82% of income/)).toBeInTheDocument();
-    expect(within(money).getAllByText("৳50,000.00").length).toBeGreaterThan(0);
+    const summary = await screen.findByRole("group", { name: "Summary" });
+    expect(within(summary).getByText("Income, Nov 26")).toBeInTheDocument();
+    expect(within(summary).getAllByText("৳50,000.00").length).toBeGreaterThan(0);
+    const money = screen.getByRole("region", { name: "Income and spending" });
+    expect(within(money).getByRole("img", { name: /income, spending and net by month/ })).toBeInTheDocument();
+    expect(within(money).getByText(/saved 82% of income/)).toBeInTheDocument(); // in "Show the numbers"
     const cats = screen.getByRole("region", { name: "Where the money went" });
     expect(within(cats).getByText("Food")).toBeInTheDocument();
     expect(within(cats).getByText("Uncategorized")).toBeInTheDocument();

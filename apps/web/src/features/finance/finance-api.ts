@@ -45,6 +45,10 @@ export const deleteCategory = (id: string) =>
 export interface TxFilters {
   accountId?: string;
   type?: string;
+  /** ISO instants, from inclusive, to exclusive. */
+  from?: string;
+  to?: string;
+  cursor?: string;
 }
 export const listTransactions = (f: TxFilters = {}) =>
   api<{ items: TransactionDto[]; nextCursor: string | null }>(

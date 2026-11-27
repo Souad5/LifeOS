@@ -127,6 +127,12 @@ export function OverviewPage() {
               ))}
             </dl>
           )}
+          {q.data.transactionCount > 0 && q.data.incomeMinor === 0 && (
+            <p className="rounded-lg bg-muted/50 p-3 text-sm text-muted-foreground">
+              No income recorded this month. Add salary in Transactions as <strong>Income</strong>. An
+              account's opening balance is not counted as income.
+            </p>
+          )}
 
           <div className="grid gap-x-12 gap-y-8 lg:grid-cols-2">
             <section aria-label="Accounts and net worth">

@@ -106,6 +106,18 @@ describe("OverviewPage", () => {
     expect(screen.getAllByText("৳1,250.50").length).toBeGreaterThan(0); // net worth and the Cash account
   });
 
+  it("explains zero income when money was spent, so an opening balance isn't mistaken for salary", async () => {
+    route({
+      "/finance/summary": () =>
+        json(
+          summary({ incomeMinor: 0, expensesMinor: 104800, netCashFlowMinor: -104800, transactionCount: 3 }),
+        ),
+    });
+    wrap(<OverviewPage />);
+    expect(await screen.findByText(/No income recorded this month/)).toBeInTheDocument();
+    expect(screen.getByText(/opening balance is not counted as income/)).toBeInTheDocument();
+  });
+
   it("says nothing was recorded instead of showing zeros for an empty month", async () => {
     route({
       "/finance/summary": () =>
@@ -389,6 +401,56 @@ describe("TransactionsPage: table and row actions", () => {
     expect(f.mock.calls.some(([, i]) => i?.method === "DELETE")).toBe(false);
     await userEvent.click(within(confirm).getByRole("button", { name: "Delete" }));
     await waitFor(() => expect(f.mock.calls.some(([, i]) => i?.method === "DELETE")).toBe(true));
+  });
+});
+
+describe("TransactionsPage: long lists and month filter", () => {
+  const tx = (n: number): TransactionDto => ({
+    id: `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`,
+    type: "expense",
+    accountId: CASH.id,
+    categoryId: FOOD.id,
+    amountMinor: 1000 + n,
+    occurredAt: "2026-11-15T06:00:00.000Z",
+    description: `Item ${n}`,
+    tags: [],
+    transferGroupId: null,
+    counterAccountId: null,
+  });
+
+  it("loads older transactions instead of silently stopping at the first page", async () => {
+    const f = vi.spyOn(globalThis, "fetch").mockImplementation(async (input) => {
+      const url = String(input);
+      if (url.includes("/finance/accounts")) return json([CASH]);
+      if (url.includes("/finance/categories")) return json([FOOD]);
+      if (url.includes("cursor=next")) return json({ items: [tx(2)], nextCursor: null });
+      return json({ items: [tx(1)], nextCursor: "next" });
+    });
+    wrap(<TransactionsPage />);
+    await screen.findByText("Item 1");
+    expect(screen.queryByText("Item 2")).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Load older transactions" }));
+    expect(await screen.findByText("Item 2")).toBeInTheDocument();
+    expect(screen.getByText("Item 1")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Load older transactions" })).not.toBeInTheDocument();
+    expect(f).toHaveBeenCalled();
+  });
+
+  it("filters by month using that month's start and end in the user's time zone", async () => {
+    const f = route({
+      "/finance/accounts": () => json([CASH]),
+      "/finance/categories": () => json([FOOD]),
+      "/finance/transactions": () => json({ items: [tx(1)], nextCursor: null }),
+    });
+    wrap(<TransactionsPage />);
+    await screen.findByText("Item 1");
+    await userEvent.click(screen.getByRole("combobox", { name: "Filter by month" }));
+    const options = await screen.findAllByRole("option");
+    await userEvent.click(options[1]!); // first real month after "All time"
+    await waitFor(() => {
+      const urls = f.mock.calls.map(([u]) => String(u));
+      expect(urls.some((u) => u.includes("from=") && u.includes("to="))).toBe(true);
+    });
   });
 });
 

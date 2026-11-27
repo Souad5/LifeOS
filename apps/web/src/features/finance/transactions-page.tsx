@@ -1,5 +1,5 @@
 import { formatMoney, type TransactionDto } from "@lifeos/shared";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useInfiniteQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { Pencil, Plus, Tags, Trash2 } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
@@ -12,7 +12,9 @@ import { DataTable } from "@/components/shared/data-table";
 import type { ColumnDef } from "@tanstack/react-table";
 import { RowMenu, type RowAction } from "@/components/shared/row-menu";
 import { ConfirmDialog } from "@/features/planning/confirm-dialog";
+import { useAuthOptional } from "@/features/auth/auth-context";
 import { ApiError } from "@/lib/api";
+import { startOfDay, todayIn } from "@/lib/tz";
 import { CategoriesManager } from "./categories-dialog";
 import { deleteTransaction, deleteTransfer, listTransactions } from "./finance-api";
 import { useAccounts, useCategories } from "./shared";
@@ -37,6 +39,29 @@ const TYPE_FILTER = [
   { value: "debt_payment", label: "Debt payments" },
 ];
 
+/** The last 12 months, newest first, as filter options. */
+function monthOptions(tz: string) {
+  const [y, m] = todayIn(tz).split("-").map(Number) as [number, number];
+  return Array.from({ length: 12 }, (_, i) => {
+    const d = new Date(Date.UTC(y, m - 1 - i, 1));
+    const value = `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, "0")}`;
+    return {
+      value,
+      label: d.toLocaleDateString(undefined, { month: "long", year: "numeric", timeZone: "UTC" }),
+    };
+  });
+}
+/** Instants for the start of a month and the start of the next, in the user's time zone. */
+function monthBounds(month: string, tz: string) {
+  const [y, m] = month.split("-").map(Number) as [number, number];
+  const next = new Date(Date.UTC(y, m, 1));
+  const nextMonth = `${next.getUTCFullYear()}-${String(next.getUTCMonth() + 1).padStart(2, "0")}`;
+  return {
+    from: startOfDay(`${month}-01`, tz).toISOString(),
+    to: startOfDay(`${nextMonth}-01`, tz).toISOString(),
+  };
+}
+
 const shortDay = (iso: string) =>
   new Date(iso).toLocaleDateString(undefined, { day: "numeric", month: "short" });
 
@@ -46,18 +71,27 @@ export function TransactionsPage() {
   const categories = useCategories();
   const [accountId, setAccountId] = useState("all");
   const [type, setType] = useState("all");
+  const preferences = useAuthOptional()?.preferences;
+  const tz = preferences?.timezone ?? "Asia/Dhaka";
+  const [month, setMonth] = useState("all");
   const [form, setForm] = useState<"new" | TransactionDto | null>(null);
   const [cats, setCats] = useState(false);
   const [deleting, setDeleting] = useState<TransactionDto | null>(null);
 
-  const q = useQuery({
-    queryKey: ["finance", "transactions", { accountId, type }],
-    queryFn: () =>
+  const range = month === "all" ? {} : monthBounds(month, tz);
+  const q = useInfiniteQuery({
+    queryKey: ["finance", "transactions", { accountId, type, month }],
+    initialPageParam: undefined as string | undefined,
+    queryFn: ({ pageParam }) =>
       listTransactions({
         accountId: accountId === "all" ? undefined : accountId,
         type: type === "all" ? undefined : type,
+        ...range,
+        cursor: pageParam,
       }),
+    getNextPageParam: (last) => last.nextCursor ?? undefined,
   });
+  const rows = q.data?.pages.flatMap((p) => p.items) ?? [];
   const acctName = (id: string | null) => accounts.data?.find((a) => a.id === id)?.name ?? "Account";
   const catName = (id: string | null) => categories.data?.find((c) => c.id === id)?.name;
 
@@ -194,6 +228,14 @@ export function TransactionsPage() {
             options={TYPE_FILTER}
           />
         </div>
+        <div className="w-full sm:w-44">
+          <SelectField
+            aria-label="Filter by month"
+            value={month}
+            onValueChange={setMonth}
+            options={[{ value: "all", label: "All time" }, ...monthOptions(tz)]}
+          />
+        </div>
         <div className="ml-auto flex gap-2">
           <Button variant="outline" onClick={() => setCats(true)}>
             <Tags aria-hidden /> Categories
@@ -220,14 +262,21 @@ export function TransactionsPage() {
         </div>
       )}
       {q.isError && <ErrorState error={q.error} onRetry={() => void q.refetch()} />}
-      {q.data && q.data.items.length === 0 && (
+      {q.data && rows.length === 0 && (
         <EmptyState
-          title="No transactions yet"
+          title={month === "all" ? "No transactions yet" : "No transactions in this month"}
           description="Record an expense, income or transfer with Add transaction."
         />
       )}
-      {q.data && q.data.items.length > 0 && (
-        <DataTable data={q.data.items} columns={columns} label="Transactions" getRowId={(t) => t.id} />
+      {q.data && rows.length > 0 && (
+        <DataTable data={rows} columns={columns} label="Transactions" getRowId={(t) => t.id} />
+      )}
+      {q.hasNextPage && (
+        <div className="flex justify-center">
+          <Button variant="outline" loading={q.isFetchingNextPage} onClick={() => void q.fetchNextPage()}>
+            Load older transactions
+          </Button>
+        </div>
       )}
 
       <Dialog open={form !== null} onOpenChange={(o) => !o && setForm(null)}>

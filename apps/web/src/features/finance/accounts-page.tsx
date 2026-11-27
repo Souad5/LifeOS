@@ -149,7 +149,7 @@ export function AccountsPage() {
               {TYPE_LABEL[a.type]}
               {a.archived && " · Archived"}
             </p>
-            <p className="text-xs text-muted-foreground">
+            <p className="text-xs whitespace-normal text-muted-foreground">
               Started with {formatMoney(a.openingBalanceMinor)} · since then{" "}
               {a.balanceMinor - a.openingBalanceMinor >= 0 ? "+" : "-"}
               {formatMoney(Math.abs(a.balanceMinor - a.openingBalanceMinor))}

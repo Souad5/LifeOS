@@ -226,3 +226,11 @@ label[for] {
 .tabs-scroll::-webkit-scrollbar {
   display: none;
 }
+
+/* Scrolls, but never shows a scrollbar (combobox lists). */
+.no-scrollbar {
+  scrollbar-width: none;
+}
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}

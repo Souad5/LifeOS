@@ -12,7 +12,9 @@ import { Field, Input } from "@/components/ui/field";
 import { SelectField } from "@/components/ui/select-field";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ConfirmDialog } from "@/features/planning/confirm-dialog";
+import { useAuthOptional } from "@/features/auth/auth-context";
 import { ApiError } from "@/lib/api";
+import { todayIn } from "@/lib/tz";
 import {
   addDebtPayment,
   createDebt,
@@ -196,8 +198,20 @@ function PaymentForm({
   );
 }
 
+/** "2026-11-16" as "16 Nov 2026" (a plain calendar date, so no time zone shifting). */
+const prettyDate = (iso: string) => {
+  const [y, m, d] = iso.split("-").map(Number) as [number, number, number];
+  return new Date(Date.UTC(y, m - 1, d)).toLocaleDateString("en-GB", {
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+    timeZone: "UTC",
+  });
+};
+
 export function DebtsPage() {
   const qc = useQueryClient();
+  const today = todayIn(useAuthOptional()?.preferences?.timezone ?? "Asia/Dhaka");
   const q = useQuery({ queryKey: ["finance", "debts"], queryFn: listDebts });
   const [creating, setCreating] = useState(false);
   const [paying, setPaying] = useState<DebtDto | null>(null);
@@ -251,7 +265,18 @@ export function DebtsPage() {
                       {d.direction === "owe" ? "You owe" : "Owes you"}
                     </span>
                     <span className="capitalize">{d.status}</span>
-                    {d.dueDate && <span className="text-xs text-muted-foreground">due {d.dueDate}</span>}
+                    {d.dueDate && (
+                      <span
+                        className={
+                          d.status === "open" && d.dueDate < today
+                            ? "text-xs font-medium text-destructive"
+                            : "text-xs text-muted-foreground"
+                        }
+                      >
+                        {d.status === "open" && d.dueDate < today ? "overdue since" : "due"}{" "}
+                        {prettyDate(d.dueDate)}
+                      </span>
+                    )}
                   </div>
                 </div>
                 <div className="text-right">

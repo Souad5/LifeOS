@@ -181,7 +181,7 @@ export function DataTable<T>({ data, columns, label, pageSize = 20, initialSort 
 
   return (
     <div className="space-y-3">
-      <div className="overflow-hidden rounded-lg border">
+      <div className="overflow-x-auto rounded-lg border">
         <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={onDragEnd}>
           <Table aria-label={label}>
             <TableHeader>

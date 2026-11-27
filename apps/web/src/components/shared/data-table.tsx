@@ -55,58 +55,62 @@ export function DataTable<T>({ data, columns, label, pageSize = 20, initialSort 
 
   return (
     <div className="space-y-3">
-      <Table aria-label={label}>
-        <TableHeader>
-          {table.getHeaderGroups().map((hg) => (
-            <TableRow key={hg.id} className="hover:bg-transparent">
-              {hg.headers.map((h) => {
-                const sorted = h.column.getIsSorted();
-                const meta = h.column.columnDef.meta;
-                return (
-                  <TableHead
-                    key={h.id}
-                    className={meta?.className}
-                    aria-sort={sorted === "asc" ? "ascending" : sorted === "desc" ? "descending" : undefined}
-                  >
-                    {h.isPlaceholder ? null : h.column.getCanSort() ? (
-                      <button
-                        type="button"
-                        onClick={h.column.getToggleSortingHandler()}
-                        className={cn(
-                          "-mx-1 inline-flex min-h-8 items-center gap-1 rounded px-1 hover:text-primary focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none",
-                          meta?.className?.includes("text-right") && "flex-row-reverse",
-                        )}
-                      >
-                        {flexRender(h.column.columnDef.header, h.getContext())}
-                        {sorted === "asc" ? (
-                          <ArrowUp className="size-3.5" aria-hidden />
-                        ) : sorted === "desc" ? (
-                          <ArrowDown className="size-3.5" aria-hidden />
-                        ) : (
-                          <ArrowUpDown className="size-3.5 opacity-40" aria-hidden />
-                        )}
-                      </button>
-                    ) : (
-                      flexRender(h.column.columnDef.header, h.getContext())
-                    )}
-                  </TableHead>
-                );
-              })}
-            </TableRow>
-          ))}
-        </TableHeader>
-        <TableBody>
-          {table.getRowModel().rows.map((row) => (
-            <TableRow key={row.id}>
-              {row.getVisibleCells().map((cell) => (
-                <TableCell key={cell.id} className={cell.column.columnDef.meta?.className}>
-                  {flexRender(cell.column.columnDef.cell, cell.getContext())}
-                </TableCell>
-              ))}
-            </TableRow>
-          ))}
-        </TableBody>
-      </Table>
+      <div className="overflow-hidden rounded-lg border">
+        <Table aria-label={label}>
+          <TableHeader>
+            {table.getHeaderGroups().map((hg) => (
+              <TableRow key={hg.id} className="bg-muted/50 hover:bg-muted/50">
+                {hg.headers.map((h) => {
+                  const sorted = h.column.getIsSorted();
+                  const meta = h.column.columnDef.meta;
+                  return (
+                    <TableHead
+                      key={h.id}
+                      className={cn("px-3", meta?.className)}
+                      aria-sort={
+                        sorted === "asc" ? "ascending" : sorted === "desc" ? "descending" : undefined
+                      }
+                    >
+                      {h.isPlaceholder ? null : h.column.getCanSort() ? (
+                        <button
+                          type="button"
+                          onClick={h.column.getToggleSortingHandler()}
+                          className={cn(
+                            "-mx-1 inline-flex min-h-8 items-center gap-1 rounded px-1 hover:text-primary focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none",
+                            meta?.className?.includes("text-right") && "flex-row-reverse",
+                          )}
+                        >
+                          {flexRender(h.column.columnDef.header, h.getContext())}
+                          {sorted === "asc" ? (
+                            <ArrowUp className="size-3.5" aria-hidden />
+                          ) : sorted === "desc" ? (
+                            <ArrowDown className="size-3.5" aria-hidden />
+                          ) : (
+                            <ArrowUpDown className="size-3.5 opacity-40" aria-hidden />
+                          )}
+                        </button>
+                      ) : (
+                        flexRender(h.column.columnDef.header, h.getContext())
+                      )}
+                    </TableHead>
+                  );
+                })}
+              </TableRow>
+            ))}
+          </TableHeader>
+          <TableBody>
+            {table.getRowModel().rows.map((row) => (
+              <TableRow key={row.id}>
+                {row.getVisibleCells().map((cell) => (
+                  <TableCell key={cell.id} className={cn("px-3", cell.column.columnDef.meta?.className)}>
+                    {flexRender(cell.column.columnDef.cell, cell.getContext())}
+                  </TableCell>
+                ))}
+              </TableRow>
+            ))}
+          </TableBody>
+        </Table>
+      </div>
       {pages > 1 && (
         <div className="flex items-center justify-between gap-2 text-sm text-muted-foreground">
           <span aria-live="polite">

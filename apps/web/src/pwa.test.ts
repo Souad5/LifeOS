@@ -92,3 +92,69 @@ describe("offline support", () => {
     expect(sw).toContain("/offline.html");
   });
 });
+
+describe("search engines", () => {
+  const robots = read("public/robots.txt");
+  it("serves a valid robots.txt (not the app page), keeping crawlers off the API", () => {
+    expect(robots).not.toMatch(/<html|<!doctype/i);
+    const lines = robots
+      .split("\n")
+      .map((l) => l.trim())
+      .filter((l) => l && !l.startsWith("#"));
+    for (const l of lines) expect(l, `line: ${l}`).toMatch(/^(User-agent|Allow|Disallow|Sitemap): .+$/);
+    expect(lines).toContain("User-agent: *");
+    expect(lines).toContain("Disallow: /api/");
+  });
+});
+
+describe("response headers (vercel.json)", () => {
+  const cfg = JSON.parse(readFileSync(path.join(root, "../../vercel.json"), "utf8")) as {
+    headers: { source: string; headers: { key: string; value: string }[] }[];
+    rewrites: { source: string; destination: string }[];
+  };
+  const forAll = Object.fromEntries(
+    cfg.headers.filter((h) => h.source === "/(.*)").flatMap((h) => h.headers.map((x) => [x.key, x.value])),
+  );
+
+  it("sends a strict Content-Security-Policy: no inline or eval scripts, no framing, no plugins", () => {
+    const csp = forAll["Content-Security-Policy"]!;
+    expect(csp).toBeTruthy();
+    const d = Object.fromEntries(
+      csp
+        .split(";")
+        .map((s) => s.trim())
+        .filter(Boolean)
+        .map((s) => [s.split(" ")[0], s.split(" ").slice(1)]),
+    );
+    expect(d["default-src"]).toEqual(["'self'"]);
+    expect(d["script-src"]).toEqual(["'self'"]);
+    expect(d["object-src"]).toEqual(["'none'"]);
+    expect(d["base-uri"]).toEqual(["'self'"]);
+    expect(d["frame-ancestors"]).toEqual(["'none'"]);
+    expect(d["form-action"]).toEqual(["'self'"]);
+    expect(d["connect-src"]).toEqual(["'self'"]);
+    expect(csp).not.toMatch(/unsafe-eval|\*\s|data:\s*;?.*script-src/);
+    expect(d["script-src"]).not.toContain("'unsafe-inline'");
+  });
+
+  it("isolates the page from other windows and limits browser features it doesn't use", () => {
+    expect(forAll["Cross-Origin-Opener-Policy"]).toBe("same-origin");
+    expect(forAll["Permissions-Policy"]).toMatch(/camera=\(\)/);
+    expect(forAll["Permissions-Policy"]).toMatch(/microphone=\(\)/);
+    expect(forAll["Permissions-Policy"]).toMatch(/geolocation=\(\)/);
+    expect(forAll["X-Frame-Options"]).toBe("DENY");
+    expect(forAll["X-Content-Type-Options"]).toBe("nosniff");
+  });
+
+  it("never lets the service worker or the manifest go stale", () => {
+    const sw = cfg.headers.find((h) => h.source === "/sw.js");
+    expect(sw?.headers.find((x) => x.key === "Cache-Control")?.value).toMatch(/no-cache|max-age=0/);
+  });
+
+  it("the single-page fallback never swallows robots.txt, the service worker or other real files", () => {
+    const spa = cfg.rewrites.find((r) => r.destination === "/index.html")!;
+    const re = new RegExp(`^${spa.source.replace(/^\//, "\\/")}$`);
+    expect(re.test("/finance/transactions")).toBe(true);
+    expect(re.test("/api/v1/health")).toBe(false);
+  });
+});

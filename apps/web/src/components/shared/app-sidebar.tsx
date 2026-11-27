@@ -58,7 +58,7 @@ function UserCard() {
           <DropdownMenuTrigger asChild>
             <SidebarMenuButton
               size="lg"
-              aria-label="Account menu"
+              aria-label={`${user?.displayName ?? "Signed in"}, account menu`}
               className="data-[state=open]:bg-sidebar-accent"
             >
               <span className="flex aspect-square size-8 items-center justify-center rounded-lg bg-primary text-sm font-medium text-primary-foreground">

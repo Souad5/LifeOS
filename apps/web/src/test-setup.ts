@@ -1,6 +1,9 @@
 import "@testing-library/jest-dom/vitest";
-import { cleanup } from "@testing-library/react";
+import { cleanup, configure } from "@testing-library/react";
 import { afterEach } from "vitest";
+
+// Pages load lazily; the first import is slow when the whole suite runs in parallel.
+configure({ asyncUtilTimeout: 5000 });
 
 afterEach(cleanup);
 

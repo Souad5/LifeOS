@@ -329,7 +329,7 @@ describe("navbar and sidebar", () => {
   it("user menu shows the account, links to Settings, and signs out", async () => {
     mockApi(authed);
     renderAt("/tasks");
-    await userEvent.click(await screen.findByRole("button", { name: "Account menu" }));
+    await userEvent.click(await screen.findByRole("button", { name: /account menu/i }));
     expect(within(await screen.findByRole("menu")).getByText("me@example.test")).toBeInTheDocument();
     expect(screen.getByRole("menuitem", { name: "Settings" })).toBeInTheDocument();
     await userEvent.click(screen.getByRole("menuitem", { name: "Sign out" }));

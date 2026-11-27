@@ -9,6 +9,7 @@ import {
   type SessionInfo,
 } from "@lifeos/shared";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { Download } from "lucide-react";
 import { useMemo, useState, type ReactNode } from "react";
 import { Controller, useForm } from "react-hook-form";
 import { z } from "zod";
@@ -370,6 +371,32 @@ function SessionsList() {
   );
 }
 
+export function DataExport() {
+  return (
+    <Section
+      title="Your data"
+      description="Download a copy whenever you like. Keep backups somewhere safe: they contain all your records."
+    >
+      <div className="flex max-w-2xl flex-wrap gap-3">
+        <Button asChild>
+          <a href="/api/v1/export" download>
+            <Download aria-hidden /> Download full backup (JSON)
+          </a>
+        </Button>
+        <Button asChild variant="outline">
+          <a href="/api/v1/export/transactions.csv" download>
+            <Download aria-hidden /> Download transactions (CSV)
+          </a>
+        </Button>
+      </div>
+      <p className="mt-3 max-w-2xl text-xs text-muted-foreground">
+        The backup holds tasks, habits, goals, finance, calendar and holidays. Money is in paisa. The CSV
+        opens in Excel or Google Sheets.
+      </p>
+    </Section>
+  );
+}
+
 export function SettingsPage() {
   const { preferences } = useAuth();
   return (
@@ -378,6 +405,7 @@ export function SettingsPage() {
       <div className="space-y-5">
         <ProfileForm />
         {preferences && <PreferencesForm prefs={preferences} />}
+        <DataExport />
         <PasswordForm />
         <SessionsList />
       </div>

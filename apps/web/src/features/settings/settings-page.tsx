@@ -12,6 +12,8 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Download } from "lucide-react";
 import { useMemo, useState, type ReactNode } from "react";
 import { Controller, useForm } from "react-hook-form";
+import { Navigate, NavLink, Route, Routes } from "react-router-dom";
+import { cn } from "@/lib/cn";
 import { z } from "zod";
 import { ErrorState, PageHeader } from "@/components/shared/page";
 import { Button } from "@/components/ui/button";
@@ -427,17 +429,56 @@ export function DataExport() {
   );
 }
 
+const TABS = [
+  { to: "/settings", label: "Profile", end: true },
+  { to: "/settings/preferences", label: "Preferences" },
+  { to: "/settings/security", label: "Security" },
+  { to: "/settings/data", label: "Your data" },
+];
+
 export function SettingsPage() {
   const { preferences } = useAuth();
   return (
     <>
       <PageHeader title="Settings" />
+      <nav
+        aria-label="Settings sections"
+        className="mb-5 flex gap-1 overflow-x-auto overflow-y-hidden border-b"
+      >
+        {TABS.map((t) => (
+          <NavLink
+            key={t.to}
+            to={t.to}
+            end={t.end}
+            className={({ isActive }) =>
+              cn(
+                "-mb-px whitespace-nowrap border-b-2 px-3 py-2.5 text-sm font-medium transition-colors",
+                isActive
+                  ? "border-primary text-foreground"
+                  : "border-transparent text-muted-foreground hover:text-foreground",
+              )
+            }
+          >
+            {t.label}
+          </NavLink>
+        ))}
+      </nav>
       <div className="space-y-5">
-        <ProfileForm />
-        {preferences && <PreferencesForm prefs={preferences} />}
-        <DataExport />
-        <PasswordForm />
-        <SessionsList />
+        <Routes>
+          <Route index element={<ProfileForm />} />
+          <Route path="preferences" element={preferences ? <PreferencesForm prefs={preferences} /> : null} />
+          <Route
+            path="security"
+            element={
+              <>
+                <PasswordForm />
+                <SessionsList />
+              </>
+            }
+          />
+          <Route path="data" element={<DataExport />} />
+          <Route path="*" element={<Navigate to="/settings" replace />} />
+        </Routes>
       </div>
     </>
   );

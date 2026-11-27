@@ -333,6 +333,20 @@ describe("navbar and sidebar", () => {
     );
   });
 
+  it("settings is split into tabs, each with its own address", async () => {
+    mockApi(authed);
+    renderAt("/settings");
+    const tabs = await screen.findByRole("navigation", { name: "Settings sections" });
+    expect(within(tabs).getByRole("link", { name: "Profile" })).toHaveAttribute("aria-current", "page");
+    expect(screen.queryByRole("link", { name: /Download full backup/ })).not.toBeInTheDocument();
+    await userEvent.click(within(tabs).getByRole("link", { name: "Your data" }));
+    expect(await screen.findByRole("link", { name: /Download full backup/ })).toBeInTheDocument();
+    expect(where()).toBe("/settings/data");
+    await userEvent.click(within(tabs).getByRole("link", { name: "Security" }));
+    expect(await screen.findByText("Active sessions")).toBeInTheDocument();
+    expect(where()).toBe("/settings/security");
+  });
+
   it("quick-add button opens the new task form from any page", async () => {
     mockApi(authed);
     renderAt("/settings");

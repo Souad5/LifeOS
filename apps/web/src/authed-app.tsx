@@ -64,7 +64,7 @@ export default function AuthedApp({ state }: { state: Extract<AuthSessionState, 
             <Route path="goals" element={<GoalsPage />} />
             <Route path="habits" element={<HabitsPage />} />
             <Route path="reports" element={<ReportsPage />} />
-            <Route path="settings" element={<SettingsPage />} />
+            <Route path="settings/*" element={<SettingsPage />} />
             <Route path="*" element={<NotFoundPage />} />
           </Route>
         </Routes>

@@ -14,8 +14,21 @@ createRoot(document.getElementById("root")!).render(
     <QueryClientProvider client={queryClient}>
       <BrowserRouter>
         <App />
-        <Toaster richColors closeButton />
+        <Toaster
+          richColors
+          closeButton
+          mobileOffset={{ bottom: "calc(4.5rem + env(safe-area-inset-bottom))" }}
+        />
       </BrowserRouter>
     </QueryClientProvider>
   </StrictMode>,
 );
+
+// Offline page support (production only, so it never interferes with the dev server).
+if ("serviceWorker" in navigator && import.meta.env.PROD) {
+  window.addEventListener("load", () => {
+    void navigator.serviceWorker.register("/sw.js").catch(() => {
+      /* offline support is optional */
+    });
+  });
+}

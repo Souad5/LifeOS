@@ -31,13 +31,13 @@ function Brand() {
   return (
     <SidebarMenu>
       <SidebarMenuItem>
-        <SidebarMenuButton size="lg" asChild tooltip="LifeOS">
+        <SidebarMenuButton size="lg" asChild tooltip="Sk-Life">
           <Link to="/dashboard">
             <span className="flex aspect-square size-8 items-center justify-center rounded-lg bg-sidebar-primary text-sm font-semibold text-sidebar-primary-foreground">
               L
             </span>
             <span className="grid flex-1 text-left leading-tight">
-              <span className="truncate text-sm font-semibold">LifeOS</span>
+              <span className="truncate text-sm font-semibold">Sk-Life</span>
               <span className="truncate text-xs text-muted-foreground">Personal workspace</span>
             </span>
           </Link>
@@ -151,7 +151,7 @@ export function AppSidebar() {
           })}
         </nav>
       </SidebarContent>
-      <SidebarFooter>
+      <SidebarFooter className="pb-[max(0.5rem,env(safe-area-inset-bottom))]">
         <UserCard />
       </SidebarFooter>
       <SidebarRail />

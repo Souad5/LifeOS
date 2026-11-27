@@ -21,6 +21,10 @@ pnpm dev:web                # http://localhost:5173 (proxies /api)
 
 Open the web app: the first visit shows the one-time owner setup page.
 
+## Using Sk-Life on an iPhone
+
+Open the site in **Safari**, tap Share, then **Add to Home Screen**. It opens full screen with its own icon, a bottom tab bar, and an offline page. Icons are drawn by `apps/web/scripts/make-icons.py` (needs Pillow).
+
 ## Database on Neon
 
 `.env.local` (gitignored) overrides `.env`. For Neon, set `DATABASE_URL` to the pooled URL (host with `-pooler`) and `DIRECT_DATABASE_URL` to the same address without `-pooler`, then:

@@ -120,6 +120,18 @@
 
 html {
   background: var(--bg);
+  /* iPhone: don't inflate text in landscape, no grey flash on tap, no rubber-banding the whole page */
+  -webkit-text-size-adjust: 100%;
+  -webkit-tap-highlight-color: transparent;
+  overscroll-behavior-y: none;
+}
+
+/* Keep content clear of the notch and the home indicator when the app runs full screen. */
+@utility pt-safe {
+  padding-top: env(safe-area-inset-top);
+}
+@utility pb-safe {
+  padding-bottom: env(safe-area-inset-bottom);
 }
 body {
   margin: 0;

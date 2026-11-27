@@ -15,7 +15,7 @@ import { SESSION_KEY } from "./auth-context";
 function AuthLayout({ title, subtitle, children }: { title: string; subtitle: string; children: ReactNode }) {
   return (
     <main className="mx-auto flex min-h-dvh w-full max-w-sm flex-col justify-center px-4 py-10">
-      <p className="mb-6 text-lg font-semibold tracking-tight">LifeOS</p>
+      <p className="mb-6 text-lg font-semibold tracking-tight">Sk-Life</p>
       <h1 className="text-2xl font-semibold tracking-tight">{title}</h1>
       <p className="mb-6 mt-1 text-muted-foreground">{subtitle}</p>
       {children}
@@ -113,7 +113,7 @@ export function SetupPage() {
   const { errors } = form.formState;
   return (
     <AuthLayout
-      title="Set up LifeOS"
+      title="Set up Sk-Life"
       subtitle="Create the owner account for this private instance. This only works once."
     >
       <form

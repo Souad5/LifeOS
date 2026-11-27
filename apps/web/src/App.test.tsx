@@ -76,7 +76,7 @@ describe("route protection", () => {
   it("sends visitors to /setup while no owner exists", async () => {
     mockApi({ authenticated: false, setupRequired: true });
     renderAt("/tasks");
-    expect(await screen.findByRole("heading", { name: "Set up LifeOS" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "Set up Sk-Life" })).toBeInTheDocument();
     expect(where()).toBe("/setup");
   });
 
@@ -192,6 +192,75 @@ describe("sections that are not built yet", () => {
   });
 });
 
+describe("phone tab bar", () => {
+  it("has Home, Calendar, Tasks, Finance and More, linking to the right pages", async () => {
+    mockApi(authed);
+    renderAt("/finance");
+    const tabs = await screen.findByRole("navigation", { name: "Tabs" });
+    const hrefs = Object.fromEntries(
+      within(tabs)
+        .getAllByRole("link")
+        .map((a) => [a.textContent, a.getAttribute("href")]),
+    );
+    expect(hrefs).toEqual({
+      Home: "/dashboard",
+      Calendar: "/calendar",
+      Tasks: "/tasks",
+      Finance: "/finance",
+    });
+    expect(within(tabs).getByRole("button", { name: "More" })).toBeInTheDocument();
+  });
+
+  it("marks the current tab, and marks More when you're on a page that isn't a tab", async () => {
+    mockApi(authed);
+    const first = renderAt("/tasks");
+    let tabs = await screen.findByRole("navigation", { name: "Tabs" });
+    expect(within(tabs).getByRole("link", { name: "Tasks" })).toHaveAttribute("aria-current", "page");
+    expect(within(tabs).getByRole("link", { name: "Home" })).not.toHaveAttribute("aria-current");
+    expect(within(tabs).getByRole("button", { name: "More" })).toHaveAttribute("data-active", "false");
+    first.unmount();
+    renderAt("/habits");
+    tabs = await screen.findByRole("navigation", { name: "Tabs" });
+    expect(within(tabs).getByRole("button", { name: "More" })).toHaveAttribute("data-active", "true");
+  });
+
+  it("More opens the full menu so every section stays reachable on a phone", async () => {
+    const originalWidth = window.innerWidth;
+    Object.defineProperty(window, "innerWidth", { configurable: true, value: 375 });
+    window.matchMedia = ((q: string) => ({
+      matches: true,
+      media: q,
+      addEventListener() {},
+      removeEventListener() {},
+      addListener() {},
+      removeListener() {},
+      dispatchEvent: () => false,
+      onchange: null,
+    })) as typeof window.matchMedia;
+    try {
+      mockApi(authed);
+      renderAt("/tasks");
+      const tabs = await screen.findByRole("navigation", { name: "Tabs" });
+      await userEvent.click(within(tabs).getByRole("button", { name: "More" }));
+      const menu = await screen.findByRole("dialog");
+      expect(within(menu).getByRole("link", { name: "Habits" })).toBeInTheDocument();
+      expect(within(menu).getByRole("link", { name: /Goals & Milestones/ })).toBeInTheDocument();
+    } finally {
+      Object.defineProperty(window, "innerWidth", { configurable: true, value: originalWidth });
+      window.matchMedia = ((q: string) => ({
+        matches: false,
+        media: q,
+        addEventListener() {},
+        removeEventListener() {},
+        addListener() {},
+        removeListener() {},
+        dispatchEvent: () => false,
+        onchange: null,
+      })) as typeof window.matchMedia;
+    }
+  });
+});
+
 describe("navbar and sidebar", () => {
   const calls = () =>
     (globalThis.fetch as unknown as { mock: { calls: [string, RequestInit?][] } }).mock.calls;
@@ -234,7 +303,7 @@ describe("navbar and sidebar", () => {
     const side = (await screen.findByRole("navigation", { name: "Main" })).closest(
       '[data-slot="sidebar"]',
     ) as HTMLElement;
-    expect(within(side).getByText("LifeOS")).toBeInTheDocument();
+    expect(within(side).getByText("Sk-Life")).toBeInTheDocument();
     expect(within(side).getByText("Plan")).toBeInTheDocument();
     expect(within(side).getByText("Preferences")).toBeInTheDocument();
     expect(within(side).getByText("me@example.test")).toBeInTheDocument();

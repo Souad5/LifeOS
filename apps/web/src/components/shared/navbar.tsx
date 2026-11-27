@@ -16,7 +16,7 @@ const crumbs = (pathname: string) => {
     const item = g.items.find((i) => isItemActive(i, pathname));
     if (item) return { group: g.label, page: item.label };
   }
-  return { group: null, page: "LifeOS" };
+  return { group: null, page: "Sk-Life" };
 };
 
 function ThemeToggle() {
@@ -70,7 +70,7 @@ export function Navbar() {
     timeZone: preferences?.timezone,
   }).format(new Date());
   return (
-    <header className="sticky top-0 z-20 flex h-16 items-center gap-2 border-b border-border bg-surface px-3 md:px-8">
+    <header className="pt-safe sticky top-0 z-20 flex h-[calc(4rem+env(safe-area-inset-top))] items-center gap-2 border-b border-border bg-surface px-3 md:px-8">
       <SidebarTrigger className="-ml-1" />
       <Separator orientation="vertical" className="mr-1 h-5" />
       <nav aria-label="Breadcrumb" className="flex min-w-0 flex-1 items-center gap-1.5 text-sm">

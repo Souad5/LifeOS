@@ -1,7 +1,7 @@
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { ColumnDef } from "@tanstack/react-table";
-import { describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it } from "vitest";
 import { DataTable } from "./data-table";
 
 interface Row {
@@ -45,5 +45,33 @@ describe("DataTable", () => {
     expect(screen.getByText("Page 2 of 3")).toBeInTheDocument();
     rerender(<DataTable data={data.slice(0, 2)} columns={columns} label="Things" pageSize={2} />);
     expect(screen.queryByText(/Page \d/)).not.toBeInTheDocument();
+  });
+
+  describe("column order", () => {
+    beforeEach(() => window.localStorage.clear());
+    const headers = () => screen.getAllByRole("columnheader").map((h) => h.textContent?.trim());
+
+    it("puts columns in the order remembered on this device", () => {
+      window.localStorage.setItem("datatable-order:Things", JSON.stringify(["n", "name"]));
+      render(<DataTable data={[{ name: "a", n: 1 }]} columns={columns} label="Things" />);
+      expect(headers()).toEqual(["Number", "Name"]);
+    });
+
+    it("ignores a remembered order that no longer matches the columns", () => {
+      window.localStorage.setItem("datatable-order:Things", JSON.stringify(["gone", "name"]));
+      render(<DataTable data={[{ name: "a", n: 1 }]} columns={columns} label="Things" />);
+      expect(headers()).toEqual(["Name", "Number"]);
+    });
+
+    it("gives every movable column a handle, and none to a fixed one", () => {
+      const withActions: ColumnDef<Row, unknown>[] = [
+        ...columns,
+        { id: "actions", header: "Actions", enableSorting: false, meta: { fixed: true } },
+      ];
+      render(<DataTable data={[{ name: "a", n: 1 }]} columns={withActions} label="Things" />);
+      expect(screen.getByRole("button", { name: "Move name column" })).toBeInTheDocument();
+      expect(screen.getByRole("button", { name: "Move n column" })).toBeInTheDocument();
+      expect(screen.queryByRole("button", { name: "Move actions column" })).not.toBeInTheDocument();
+    });
   });
 });

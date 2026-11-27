@@ -1,13 +1,31 @@
 import {
+  DndContext,
+  KeyboardSensor,
+  PointerSensor,
+  closestCenter,
+  useSensor,
+  useSensors,
+  type DragEndEvent,
+} from "@dnd-kit/core";
+import {
+  SortableContext,
+  arrayMove,
+  horizontalListSortingStrategy,
+  sortableKeyboardCoordinates,
+  useSortable,
+} from "@dnd-kit/sortable";
+import { CSS } from "@dnd-kit/utilities";
+import {
   flexRender,
   getCoreRowModel,
   getPaginationRowModel,
   getSortedRowModel,
   useReactTable,
   type ColumnDef,
+  type Header,
   type SortingState,
 } from "@tanstack/react-table";
-import { ArrowDown, ArrowUp, ArrowUpDown } from "lucide-react";
+import { ArrowDown, ArrowUp, ArrowUpDown, GripVertical } from "lucide-react";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
@@ -20,29 +38,119 @@ declare module "@tanstack/react-table" {
     className?: string;
     /** Visible header text for screen readers when the header is icon-only. */
     srLabel?: string;
+    /** Stays put at the end and has no drag handle (e.g. the row-actions column). */
+    fixed?: boolean;
+    /** Name used in the "Move … column" handle. Defaults to the column id. */
+    title?: string;
   }
 }
 
 interface Props<T> {
   data: T[];
   columns: ColumnDef<T, unknown>[];
-  /** Accessible name for the table. */
+  /** Accessible name for the table. Also keys the remembered column order. */
   label: string;
   pageSize?: number;
   initialSort?: SortingState;
   getRowId?: (row: T) => string;
 }
 
+const storeKey = (label: string) => `datatable-order:${label}`;
+
+/** The saved column order, if it still matches this table's columns. */
+function loadOrder(label: string, ids: string[]): string[] {
+  try {
+    const raw = window.localStorage.getItem(storeKey(label));
+    const saved: unknown = raw ? JSON.parse(raw) : null;
+    if (
+      Array.isArray(saved) &&
+      saved.length === ids.length &&
+      saved.every((id) => typeof id === "string" && ids.includes(id))
+    ) {
+      return saved as string[];
+    }
+  } catch {
+    // Storage can be blocked; the default order is fine.
+  }
+  return ids;
+}
+
+function SortableHead<T>({ header }: { header: Header<T, unknown> }) {
+  const { column } = header;
+  const meta = column.columnDef.meta;
+  const fixed = meta?.fixed ?? false;
+  const sortable = useSortable({ id: column.id, disabled: fixed });
+  const sorted = column.getIsSorted();
+  const right = meta?.className?.includes("text-right");
+  return (
+    <TableHead
+      ref={sortable.setNodeRef}
+      style={{
+        transform: CSS.Translate.toString(sortable.transform),
+        transition: sortable.transition,
+        zIndex: sortable.isDragging ? 1 : undefined,
+      }}
+      className={cn("px-3", meta?.className, sortable.isDragging && "relative bg-muted shadow-md")}
+      aria-sort={sorted === "asc" ? "ascending" : sorted === "desc" ? "descending" : undefined}
+    >
+      <span className={cn("inline-flex items-center gap-0.5", right && "flex-row-reverse")}>
+        {!fixed && (
+          <button
+            type="button"
+            ref={sortable.setActivatorNodeRef}
+            {...sortable.attributes}
+            {...sortable.listeners}
+            aria-label={`Move ${meta?.title ?? column.id} column`}
+            className="hidden size-6 cursor-grab touch-none items-center justify-center rounded text-muted-foreground hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none active:cursor-grabbing md:inline-flex"
+          >
+            <GripVertical className="size-3.5" aria-hidden />
+          </button>
+        )}
+        {header.isPlaceholder ? null : column.getCanSort() ? (
+          <button
+            type="button"
+            onClick={column.getToggleSortingHandler()}
+            className={cn(
+              "inline-flex min-h-8 items-center gap-1 rounded px-1 hover:text-primary focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none",
+              right && "flex-row-reverse",
+            )}
+          >
+            {flexRender(column.columnDef.header, header.getContext())}
+            {sorted === "asc" ? (
+              <ArrowUp className="size-3.5" aria-hidden />
+            ) : sorted === "desc" ? (
+              <ArrowDown className="size-3.5" aria-hidden />
+            ) : (
+              <ArrowUpDown className="size-3.5 opacity-40" aria-hidden />
+            )}
+          </button>
+        ) : (
+          flexRender(column.columnDef.header, header.getContext())
+        )}
+      </span>
+    </TableHead>
+  );
+}
+
 /**
- * Sortable, paged table built on TanStack Table. Sorting is by clicking a header; columns choose their own
- * responsive visibility through `meta.className`, so phones get the compact layout the cells provide.
+ * Sortable, paged table built on TanStack Table. Click a header to sort; on larger screens drag the grip
+ * (or focus it and use the keyboard) to reorder columns, and the order is remembered on this device.
+ * Columns choose their own responsive visibility through `meta.className`.
  */
 export function DataTable<T>({ data, columns, label, pageSize = 20, initialSort = [], getRowId }: Props<T>) {
+  const ids = columns.map((c) => c.id!);
+  const movable = columns.filter((c) => !c.meta?.fixed).map((c) => c.id!);
   const [sorting, setSorting] = useState<SortingState>(initialSort);
+  const [order, setOrder] = useState<string[]>(() => loadOrder(label, ids));
+  const columnOrder = [
+    ...order.filter((id) => !columns.find((c) => c.id === id)?.meta?.fixed),
+    ...ids.filter((id) => columns.find((c) => c.id === id)?.meta?.fixed),
+  ];
+
   const table = useReactTable({
     data,
     columns,
-    state: { sorting },
+    state: { sorting, columnOrder },
     onSortingChange: setSorting,
     getRowId,
     getCoreRowModel: getCoreRowModel(),
@@ -53,63 +161,56 @@ export function DataTable<T>({ data, columns, label, pageSize = 20, initialSort 
   const pages = table.getPageCount();
   const page = table.getState().pagination.pageIndex;
 
+  const sensors = useSensors(
+    useSensor(PointerSensor, { activationConstraint: { distance: 5 } }),
+    useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }),
+  );
+  const onDragEnd = ({ active, over }: DragEndEvent) => {
+    if (!over || active.id === over.id) return;
+    const from = columnOrder.indexOf(String(active.id));
+    const to = columnOrder.indexOf(String(over.id));
+    if (from < 0 || to < 0) return;
+    const next = arrayMove(columnOrder, from, to);
+    setOrder(next);
+    try {
+      window.localStorage.setItem(storeKey(label), JSON.stringify(next));
+    } catch {
+      // Not remembered, still reordered for this visit.
+    }
+  };
+
   return (
     <div className="space-y-3">
       <div className="overflow-hidden rounded-lg border">
-        <Table aria-label={label}>
-          <TableHeader>
-            {table.getHeaderGroups().map((hg) => (
-              <TableRow key={hg.id} className="bg-muted/50 hover:bg-muted/50">
-                {hg.headers.map((h) => {
-                  const sorted = h.column.getIsSorted();
-                  const meta = h.column.columnDef.meta;
-                  return (
-                    <TableHead
-                      key={h.id}
-                      className={cn("px-3", meta?.className)}
-                      aria-sort={
-                        sorted === "asc" ? "ascending" : sorted === "desc" ? "descending" : undefined
-                      }
-                    >
-                      {h.isPlaceholder ? null : h.column.getCanSort() ? (
-                        <button
-                          type="button"
-                          onClick={h.column.getToggleSortingHandler()}
-                          className={cn(
-                            "-mx-1 inline-flex min-h-8 items-center gap-1 rounded px-1 hover:text-primary focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none",
-                            meta?.className?.includes("text-right") && "flex-row-reverse",
-                          )}
-                        >
-                          {flexRender(h.column.columnDef.header, h.getContext())}
-                          {sorted === "asc" ? (
-                            <ArrowUp className="size-3.5" aria-hidden />
-                          ) : sorted === "desc" ? (
-                            <ArrowDown className="size-3.5" aria-hidden />
-                          ) : (
-                            <ArrowUpDown className="size-3.5 opacity-40" aria-hidden />
-                          )}
-                        </button>
-                      ) : (
-                        flexRender(h.column.columnDef.header, h.getContext())
-                      )}
-                    </TableHead>
-                  );
-                })}
-              </TableRow>
-            ))}
-          </TableHeader>
-          <TableBody>
-            {table.getRowModel().rows.map((row) => (
-              <TableRow key={row.id}>
-                {row.getVisibleCells().map((cell) => (
-                  <TableCell key={cell.id} className={cn("px-3", cell.column.columnDef.meta?.className)}>
-                    {flexRender(cell.column.columnDef.cell, cell.getContext())}
-                  </TableCell>
-                ))}
-              </TableRow>
-            ))}
-          </TableBody>
-        </Table>
+        <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={onDragEnd}>
+          <Table aria-label={label}>
+            <TableHeader>
+              {table.getHeaderGroups().map((hg) => (
+                <TableRow key={hg.id} className="bg-muted/50 hover:bg-muted/50">
+                  <SortableContext
+                    items={columnOrder.filter((id) => movable.includes(id))}
+                    strategy={horizontalListSortingStrategy}
+                  >
+                    {hg.headers.map((h) => (
+                      <SortableHead key={h.id} header={h} />
+                    ))}
+                  </SortableContext>
+                </TableRow>
+              ))}
+            </TableHeader>
+            <TableBody>
+              {table.getRowModel().rows.map((row) => (
+                <TableRow key={row.id}>
+                  {row.getVisibleCells().map((cell) => (
+                    <TableCell key={cell.id} className={cn("px-3", cell.column.columnDef.meta?.className)}>
+                      {flexRender(cell.column.columnDef.cell, cell.getContext())}
+                    </TableCell>
+                  ))}
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
+        </DndContext>
       </div>
       {pages > 1 && (
         <div className="flex items-center justify-between gap-2 text-sm text-muted-foreground">

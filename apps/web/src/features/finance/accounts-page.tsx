@@ -175,7 +175,7 @@ export function AccountsPage() {
       id: "actions",
       header: () => <span className="sr-only">Actions</span>,
       enableSorting: false,
-      meta: { className: "w-10 text-right" },
+      meta: { className: "w-10 text-right", fixed: true },
       cell: ({ row }) => {
         const a = row.original;
         return (

@@ -87,8 +87,10 @@ describe("HabitsPage", () => {
     renderPage();
     const read = (await screen.findByText("Read")).closest("li")!;
     expect(within(read).getByText("3-day streak")).toBeInTheDocument();
+    await userEvent.click(within(read).getByRole("button", { name: "Show details for Read" }));
     expect(within(read).getByText("80%")).toBeInTheDocument();
     const fresh = screen.getByText("Fresh").closest("li")!;
+    await userEvent.click(within(fresh).getByRole("button", { name: "Show details for Fresh" }));
     expect(within(fresh).getByText("No data yet")).toBeInTheDocument();
     expect(within(fresh).queryByText("0%")).not.toBeInTheDocument();
   });
@@ -168,7 +170,8 @@ describe("HabitsPage", () => {
           ]),
     );
     renderPage();
-    expect(await screen.findByText("Done")).toBeInTheDocument();
+    expect(await screen.findByText(/2 \/ 2/)).toBeInTheDocument();
+    expect(screen.getByText("1 of 2 done today")).toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: "Remove one from Prayer" }));
     await waitFor(() => expect(f.mock.calls.some(([, i]) => i?.method === "DELETE")).toBe(true));
   });

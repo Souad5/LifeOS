@@ -1,10 +1,9 @@
 import type { HabitDto, HabitLogStatus } from "@lifeos/shared";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Check, Flame, Minus, Plus, SkipForward, Trash2, Undo2, X } from "lucide-react";
+import { Check, ChevronDown, Flame, Minus, Plus, SkipForward, Trash2, Undo2, X } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
 import { EmptyState, ErrorState, PageHeader } from "@/components/shared/page";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { RowMenu } from "@/components/shared/row-menu";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -60,199 +59,250 @@ function WeekStrip({ h }: { h: HabitDto }) {
   );
 }
 
-/** Counting habits ("5 prayers a day", "8 glasses of water"): tap +1 each time, see progress toward the goal. */
-function Counter({ h }: { h: HabitDto }) {
+function useToday(h: HabitDto) {
   const qc = useQueryClient();
   const today = h.recent[h.recent.length - 1]!.date;
   const refresh = () => void qc.invalidateQueries({ queryKey: ["habits"] });
-  const count = h.todayLog?.status === "skipped" ? 0 : (h.todayLog?.value ?? 0);
-  const goal = h.targetValue;
-  const unit = h.unit ?? "times";
-  const log = useMutation({
-    mutationFn: (value: number) => (value <= 0 ? unlogHabit(h.id, today) : logHabit(h.id, today, { value })),
-    onSuccess: refresh,
-    onError: fail,
-  });
-  const skip = useMutation({
-    mutationFn: () => logHabit(h.id, today, { status: "skipped" }),
-    onSuccess: refresh,
-    onError: fail,
-  });
-  const undoSkip = useMutation({
-    mutationFn: () => unlogHabit(h.id, today),
-    onSuccess: refresh,
-    onError: fail,
-  });
-  const busy = log.isPending || skip.isPending || undoSkip.isPending;
-
-  if (!h.todayScheduled) return <p className="text-sm text-muted-foreground">Not scheduled today</p>;
-
-  if (h.todayLog?.status === "skipped") {
-    return (
-      <div className="flex items-center gap-2">
-        <Badge variant="secondary">Skipped today</Badge>
-        <Button
-          variant="ghost"
-          size="sm"
-          aria-label={`Undo ${h.title}`}
-          loading={undoSkip.isPending}
-          onClick={() => undoSkip.mutate()}
-        >
-          <Undo2 aria-hidden /> Undo
-        </Button>
-      </div>
-    );
-  }
-
-  const reached = goal ? count >= goal : count > 0;
-  return (
-    <div className="flex flex-wrap items-center gap-3">
-      <div className="min-w-32 space-y-1">
-        <p className="text-sm font-medium tabular-nums" aria-live="polite">
-          {count}
-          {goal ? ` / ${goal}` : ""} <span className="font-normal text-muted-foreground">{unit} today</span>
-          {reached && goal ? <span className="sr-only"> (goal reached)</span> : null}
-        </p>
-        {goal ? (
-          <Progress
-            value={Math.min(100, (count / goal) * 100)}
-            aria-label={`${h.title} progress`}
-            className="h-1.5"
-          />
-        ) : null}
-      </div>
-      <div className="flex items-center gap-1">
-        <Button
-          variant="outline"
-          size="icon"
-          aria-label={`Remove one from ${h.title}`}
-          disabled={busy || count === 0}
-          onClick={() => log.mutate(count - 1)}
-        >
-          <Minus aria-hidden />
-        </Button>
-        <Button
-          size="sm"
-          aria-label={`Add one to ${h.title}`}
-          loading={log.isPending}
-          disabled={busy}
-          onClick={() => log.mutate(count + 1)}
-        >
-          <Plus aria-hidden /> 1
-        </Button>
-        {reached && (
-          <Badge variant="default">
-            <Check aria-hidden className="size-3" /> Done
-          </Badge>
-        )}
-        {count === 0 && (
-          <Button
-            variant="ghost"
-            size="sm"
-            aria-label={`Skip ${h.title} today`}
-            disabled={busy}
-            onClick={() => skip.mutate()}
-          >
-            <SkipForward aria-hidden /> Skip
-          </Button>
-        )}
-      </div>
-    </div>
-  );
-}
-
-function CheckIn({ h }: { h: HabitDto }) {
-  const qc = useQueryClient();
-  const today = h.recent[h.recent.length - 1]!.date;
-  const refresh = () => void qc.invalidateQueries({ queryKey: ["habits"] });
-  const [amount, setAmount] = useState(h.todayLog?.value != null ? String(h.todayLog.value) : "");
   const log = useMutation({
     mutationFn: (body: Parameters<typeof logHabit>[2]) => logHabit(h.id, today, body),
     onSuccess: refresh,
     onError: fail,
   });
-  const undo = useMutation({ mutationFn: () => unlogHabit(h.id, today), onSuccess: refresh, onError: fail });
+  const unlog = useMutation({ mutationFn: () => unlogHabit(h.id, today), onSuccess: refresh, onError: fail });
+  return { log, unlog, busy: log.isPending || unlog.isPending };
+}
 
-  if (!h.todayScheduled) return <p className="text-sm text-muted-foreground">Not scheduled today</p>;
+const unitOf = (h: HabitDto) => h.unit ?? (h.trackingType === "duration" ? "min" : "times");
+const countToday = (h: HabitDto) => (h.todayLog?.status === "skipped" ? 0 : (h.todayLog?.value ?? 0));
 
-  if (h.todayLog?.status === "completed" || h.todayLog?.status === "skipped") {
+/** The big round control on the left of a row: one tap does the main thing. */
+function Control({ h }: { h: HabitDto }) {
+  const { log, unlog, busy } = useToday(h);
+  const round = "size-11 shrink-0 rounded-full";
+  if (!h.todayScheduled)
     return (
-      <div className="flex items-center gap-2">
-        <Badge variant={h.todayLog.status === "completed" ? "default" : "secondary"}>
-          {h.todayLog.status === "completed" ? "Done today" : "Skipped today"}
-          {h.todayLog.value != null && ` · ${h.todayLog.value}${h.unit ? ` ${h.unit}` : ""}`}
-        </Badge>
+      <span className={`${round} flex items-center justify-center border text-muted-foreground/50`}>
+        <Minus className="size-4" aria-hidden />
+      </span>
+    );
+  const status = h.todayLog?.status;
+  if (status === "skipped")
+    return (
+      <Button
+        variant="outline"
+        className={round}
+        aria-label={`Undo ${h.title}`}
+        loading={unlog.isPending}
+        onClick={() => unlog.mutate()}
+      >
+        <Undo2 aria-hidden />
+      </Button>
+    );
+  if (h.trackingType === "quantity") {
+    const count = countToday(h);
+    return (
+      <Button
+        className={round}
+        variant={status === "completed" ? "default" : "outline"}
+        aria-label={`Add one to ${h.title}`}
+        loading={log.isPending}
+        disabled={busy}
+        onClick={() => log.mutate({ value: count + 1 })}
+      >
+        {status === "completed" ? <Check aria-hidden /> : <Plus aria-hidden />}
+      </Button>
+    );
+  }
+  if (h.trackingType === "yes_no") {
+    const done = status === "completed";
+    return (
+      <Button
+        className={round}
+        variant={done ? "default" : "outline"}
+        aria-label={done ? `Undo ${h.title}` : `Mark ${h.title} done`}
+        aria-pressed={done}
+        loading={busy}
+        onClick={() => (done ? unlog.mutate() : log.mutate({ status: "completed" }))}
+      >
+        <Check aria-hidden />
+      </Button>
+    );
+  }
+  // duration: the input below does the work; this just shows the state
+  return (
+    <span
+      className={`${round} flex items-center justify-center ${status === "completed" ? "bg-primary text-primary-foreground" : "border text-muted-foreground"}`}
+    >
+      <Check className="size-4" aria-hidden />
+    </span>
+  );
+}
+
+/** Quiet second line under the title: today's progress, plus the minus / minutes input where needed. */
+function TodayLine({ h }: { h: HabitDto }) {
+  const { log, unlog, busy } = useToday(h);
+  const [minutes, setMinutes] = useState("");
+  if (!h.todayScheduled) return <p className="text-sm text-muted-foreground">Not scheduled today</p>;
+  if (h.todayLog?.status === "skipped") return <p className="text-sm text-muted-foreground">Skipped today</p>;
+
+  if (h.trackingType === "quantity") {
+    const count = countToday(h);
+    const goal = h.targetValue;
+    return (
+      <div className="space-y-1">
+        <div className="flex items-center gap-2">
+          <p className="text-sm tabular-nums" aria-live="polite">
+            <strong className="font-medium">
+              {count}
+              {goal ? ` / ${goal}` : ""}
+            </strong>{" "}
+            <span className="text-muted-foreground">{unitOf(h)} today</span>
+          </p>
+          {count > 0 && (
+            <Button
+              variant="ghost"
+              size="icon-sm"
+              aria-label={`Remove one from ${h.title}`}
+              disabled={busy}
+              onClick={() => (count - 1 <= 0 ? unlog.mutate() : log.mutate({ value: count - 1 }))}
+            >
+              <Minus aria-hidden />
+            </Button>
+          )}
+        </div>
+        {goal ? (
+          <Progress
+            value={Math.min(100, (count / goal) * 100)}
+            aria-label={`${h.title} progress`}
+            className="h-1.5 max-w-48"
+          />
+        ) : null}
+      </div>
+    );
+  }
+  if (h.trackingType === "duration") {
+    const done = h.todayLog?.value;
+    return (
+      <form
+        className="flex items-center gap-2"
+        onSubmit={(e) => {
+          e.preventDefault();
+          if (minutes !== "" && Number(minutes) >= 0) {
+            log.mutate({ value: Number(minutes) });
+            setMinutes("");
+          }
+        }}
+      >
+        <Input
+          type="number"
+          min={0}
+          inputMode="numeric"
+          aria-label={`${h.title} amount (min)`}
+          placeholder={h.targetValue ? `min of ${h.targetValue}` : "minutes"}
+          className="h-8 w-28"
+          value={minutes}
+          onChange={(e) => setMinutes(e.target.value)}
+        />
+        <Button
+          type="submit"
+          size="sm"
+          aria-label={`Save ${h.title}`}
+          loading={busy}
+          disabled={minutes === ""}
+        >
+          Save
+        </Button>
+        {done != null && (
+          <span className="text-sm text-muted-foreground">
+            {done}
+            {h.targetValue ? ` / ${h.targetValue}` : ""} min today
+          </span>
+        )}
+      </form>
+    );
+  }
+  return (
+    <p className="text-sm text-muted-foreground">
+      {h.todayLog?.status === "completed" ? "Done today" : "Tap the circle when done"}
+    </p>
+  );
+}
+
+function HabitRow({ h, onDelete }: { h: HabitDto; onDelete: () => void }) {
+  const { log, busy } = useToday(h);
+  const [open, setOpen] = useState(false);
+  const canSkip = h.todayScheduled && !h.todayLog;
+  return (
+    <li className="py-3">
+      <div className="flex items-center gap-3">
+        <Control h={h} />
+        <div className="min-w-0 flex-1 space-y-0.5">
+          <p className="truncate font-medium">{h.title}</p>
+          <TodayLine h={h} />
+        </div>
+        <span
+          className="inline-flex shrink-0 items-center gap-1 text-sm text-muted-foreground"
+          title="Current streak"
+        >
+          <Flame className="size-4" aria-hidden />
+          {h.stats.currentStreak > 0 ? `${h.stats.currentStreak}-day streak` : "No streak yet"}
+        </span>
         <Button
           variant="ghost"
-          size="sm"
-          aria-label={`Undo ${h.title}`}
-          loading={undo.isPending}
-          onClick={() => undo.mutate()}
+          size="icon"
+          aria-expanded={open}
+          aria-label={`${open ? "Hide" : "Show"} details for ${h.title}`}
+          onClick={() => setOpen((v) => !v)}
         >
-          <Undo2 aria-hidden /> Undo
+          <ChevronDown className={`transition-transform ${open ? "rotate-180" : ""}`} aria-hidden />
         </Button>
+        <RowMenu
+          label={h.title}
+          actions={[
+            ...(canSkip
+              ? [
+                  {
+                    label: "Skip today",
+                    icon: SkipForward,
+                    onSelect: () => !busy && log.mutate({ status: "skipped" }),
+                  },
+                ]
+              : []),
+            { label: "Delete", icon: Trash2, destructive: true, separated: canSkip, onSelect: onDelete },
+          ]}
+        />
       </div>
-    );
-  }
-
-  const skip = (
-    <Button
-      variant="ghost"
-      size="sm"
-      aria-label={`Skip ${h.title} today`}
-      loading={log.isPending}
-      onClick={() => log.mutate({ status: "skipped" })}
-    >
-      <SkipForward aria-hidden /> Skip
-    </Button>
+      {open && (
+        <div className="mt-3 ml-14 space-y-2 text-sm text-muted-foreground">
+          <p>
+            {scheduleLabel(h)}
+            {h.targetValue ? ` · Goal ${h.targetValue} ${unitOf(h)} a day` : ""}
+          </p>
+          <p>
+            Best streak {h.stats.bestStreak} · 30 days:{" "}
+            <strong className="font-medium text-foreground">
+              {h.stats.adherence === null ? "No data yet" : `${Math.round(h.stats.adherence * 100)}%`}
+            </strong>
+          </p>
+          <WeekStrip h={h} />
+        </div>
+      )}
+    </li>
   );
+}
 
-  if (h.trackingType === "yes_no") {
-    return (
-      <div className="flex items-center gap-2">
-        <Button
-          size="sm"
-          aria-label={`Mark ${h.title} done`}
-          loading={log.isPending}
-          onClick={() => log.mutate({ status: "completed" })}
-        >
-          <Check aria-hidden /> Done
-        </Button>
-        {skip}
-      </div>
-    );
-  }
-
-  const unit = h.unit ?? (h.trackingType === "duration" ? "min" : "units");
+/** "3 of 7 done today": skipped and unscheduled habits don't count against you. */
+function TodaySummary({ habits }: { habits: HabitDto[] }) {
+  const due = habits.filter((h) => h.todayScheduled && h.todayLog?.status !== "skipped");
+  if (due.length === 0) return null;
+  const done = due.filter((h) => h.todayLog?.status === "completed").length;
   return (
-    <form
-      className="flex items-center gap-2"
-      onSubmit={(e) => {
-        e.preventDefault();
-        if (amount !== "" && Number(amount) >= 0) log.mutate({ value: Number(amount) });
-      }}
-    >
-      <Input
-        type="number"
-        min={0}
-        inputMode="numeric"
-        aria-label={`${h.title} amount (${unit})`}
-        placeholder={h.targetValue ? `of ${h.targetValue}` : unit}
-        className="w-28"
-        value={amount}
-        onChange={(e) => setAmount(e.target.value)}
-      />
-      <Button
-        type="submit"
-        size="sm"
-        aria-label={`Save ${h.title}`}
-        loading={log.isPending}
-        disabled={amount === ""}
-      >
-        Save
-      </Button>
-      {skip}
-    </form>
+    <div className="mb-2 space-y-2 rounded-lg border p-4">
+      <p className="font-medium" aria-live="polite">
+        {done === due.length ? "All done for today" : `${done} of ${due.length} done today`}
+      </p>
+      <Progress value={(done / due.length) * 100} aria-label="Today's habits" />
+    </div>
   );
 }
 
@@ -299,50 +349,14 @@ export function HabitsPage() {
         />
       )}
       {q.data && q.data.length > 0 && (
-        <ul className="divide-y border-y">
-          {q.data.map((h) => (
-            <li key={h.id} className="grid gap-3 py-4 md:grid-cols-[1fr_auto] md:items-center">
-              <div className="min-w-0 space-y-2">
-                <div className="flex flex-wrap items-center gap-2">
-                  <p className="font-medium">{h.title}</p>
-                  <span className="text-xs text-muted-foreground">{scheduleLabel(h)}</span>
-                  {h.targetValue && (
-                    <span className="text-xs text-muted-foreground">
-                      Goal {h.targetValue} {h.unit ?? (h.trackingType === "quantity" ? "times" : "")} a day
-                    </span>
-                  )}
-                </div>
-                <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-muted-foreground">
-                  <span className="inline-flex items-center gap-1">
-                    <Flame className="size-4" aria-hidden />
-                    {h.stats.currentStreak > 0 ? `${h.stats.currentStreak}-day streak` : "No streak yet"}
-                  </span>
-                  <span>Best {h.stats.bestStreak}</span>
-                  <span className="inline-flex items-center gap-1">
-                    30 days:{" "}
-                    <strong className="font-medium text-foreground">
-                      {h.stats.adherence === null ? "No data yet" : `${Math.round(h.stats.adherence * 100)}%`}
-                    </strong>
-                  </span>
-                </div>
-                <WeekStrip h={h} />
-              </div>
-              <div className="flex flex-wrap items-center gap-2 md:justify-end">
-                {h.trackingType === "quantity" ? (
-                  <Counter h={h} />
-                ) : (
-                  <CheckIn key={`${h.id}-${h.todayLog?.status ?? "none"}`} h={h} />
-                )}
-                <RowMenu
-                  label={h.title}
-                  actions={[
-                    { label: "Delete", icon: Trash2, destructive: true, onSelect: () => setDeleting(h) },
-                  ]}
-                />
-              </div>
-            </li>
-          ))}
-        </ul>
+        <>
+          <TodaySummary habits={q.data} />
+          <ul className="divide-y border-y">
+            {q.data.map((h) => (
+              <HabitRow key={h.id} h={h} onDelete={() => setDeleting(h)} />
+            ))}
+          </ul>
+        </>
       )}
 
       <Dialog open={creating} onOpenChange={setCreating}>

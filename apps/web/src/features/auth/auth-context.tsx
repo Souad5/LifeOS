@@ -35,11 +35,12 @@ export const useSessionState = () =>
     retry: false,
   });
 
-function applyTheme(theme: Preferences["theme"] | undefined) {
-  const root = document.documentElement;
-  const dark =
-    theme === "DARK" || (theme === "SYSTEM" && window.matchMedia?.("(prefers-color-scheme: dark)").matches);
-  root.dataset.theme = dark ? "dark" : "light";
+export const isDarkTheme = (theme: Preferences["theme"] | undefined) =>
+  theme === "DARK" || (theme === "SYSTEM" && !!window.matchMedia?.("(prefers-color-scheme: dark)").matches);
+
+/** Puts the theme on <html> right now. Called both when the session loads and the instant the toggle is pressed. */
+export function applyTheme(theme: Preferences["theme"] | undefined) {
+  document.documentElement.dataset.theme = isDarkTheme(theme) ? "dark" : "light";
 }
 
 export function AuthProvider({

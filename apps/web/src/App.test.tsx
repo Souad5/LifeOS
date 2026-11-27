@@ -256,6 +256,54 @@ describe("navbar and sidebar", () => {
     expect(where()).toBe("/tasks");
   });
 
+  it("changes the theme instantly, without a spinner, while the save is still in flight", async () => {
+    let release!: () => void;
+    const gate = new Promise<void>((r) => (release = r));
+    vi.spyOn(globalThis, "fetch").mockImplementation(async (input, init) => {
+      const url = String(input);
+      if (url.includes("/settings") && init?.method === "PATCH") {
+        await gate; // the server is slow
+        return json({});
+      }
+      if (url.includes("/auth/sessions")) return json([]);
+      if (url.includes("/auth/session")) return json(authed);
+      if (url.includes("/calendar")) return json({ range: {}, events: [], tasks: [] });
+      if (url.includes("/finance/summary")) return json({ transactionCount: 0, budgets: [] });
+      if (url.includes("/habits")) return json([]);
+      return json({ items: [], nextCursor: null });
+    });
+    renderAt("/tasks");
+    const toggle = await screen.findByRole("button", { name: "Switch to dark theme" });
+    await userEvent.click(toggle);
+    expect(document.documentElement.dataset.theme).toBe("dark"); // applied before the server answered
+    const after = screen.getByRole("button", { name: "Switch to light theme" });
+    expect(after).not.toBeDisabled();
+    expect(after).not.toHaveAttribute("aria-busy");
+    release();
+  });
+
+  it("puts the theme back and says so if saving it fails", async () => {
+    vi.spyOn(globalThis, "fetch").mockImplementation(async (input, init) => {
+      const url = String(input);
+      if (url.includes("/settings") && init?.method === "PATCH") {
+        return new Response(
+          JSON.stringify({ error: { code: "INTERNAL_ERROR", message: "Down", requestId: "r" } }),
+          { status: 500 },
+        );
+      }
+      if (url.includes("/auth/sessions")) return json([]);
+      if (url.includes("/auth/session")) return json(authed);
+      if (url.includes("/calendar")) return json({ range: {}, events: [], tasks: [] });
+      if (url.includes("/finance/summary")) return json({ transactionCount: 0, budgets: [] });
+      if (url.includes("/habits")) return json([]);
+      return json({ items: [], nextCursor: null });
+    });
+    renderAt("/tasks");
+    await userEvent.click(await screen.findByRole("button", { name: "Switch to dark theme" }));
+    await waitFor(() => expect(document.documentElement.dataset.theme).toBe("light"));
+    expect(await screen.findByRole("button", { name: "Switch to dark theme" })).toBeInTheDocument();
+  });
+
   it("theme toggle switches to dark through the settings API", async () => {
     mockApi(authed);
     renderAt("/tasks");

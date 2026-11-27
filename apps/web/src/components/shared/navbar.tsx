@@ -4,7 +4,9 @@ import { useLocation, useNavigate } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { Separator } from "@/components/ui/separator";
 import { SidebarTrigger } from "@/components/ui/sidebar";
-import { SESSION_KEY, useAuth } from "@/features/auth/auth-context";
+import type { AuthSessionState } from "@lifeos/shared";
+import { toast } from "sonner";
+import { SESSION_KEY, applyTheme, isDarkTheme, useAuth } from "@/features/auth/auth-context";
 import { api } from "@/lib/api";
 import { NAV_GROUPS, isItemActive } from "./nav";
 
@@ -19,17 +21,35 @@ const crumbs = (pathname: string) => {
 
 function ThemeToggle() {
   const qc = useQueryClient();
-  const dark = document.documentElement.dataset.theme === "dark";
+  const { preferences } = useAuth();
+  const dark = isDarkTheme(preferences?.theme);
+  // Optimistic: the colours change on the click; saving happens in the background and is undone if it fails.
   const m = useMutation({
     mutationFn: (theme: "LIGHT" | "DARK") => api("/settings", { method: "PATCH", body: { theme } }),
-    onSuccess: () => qc.invalidateQueries({ queryKey: SESSION_KEY }),
+    onMutate: async (theme) => {
+      await qc.cancelQueries({ queryKey: SESSION_KEY });
+      const previous = qc.getQueryData<AuthSessionState>(SESSION_KEY);
+      if (previous?.authenticated) {
+        const next: AuthSessionState = { ...previous, preferences: { ...previous.preferences, theme } };
+        qc.setQueryData(SESSION_KEY, next);
+      }
+      applyTheme(theme);
+      return { previous };
+    },
+    onError: (_e, _theme, ctx) => {
+      if (ctx?.previous?.authenticated) {
+        qc.setQueryData(SESSION_KEY, ctx.previous);
+        applyTheme(ctx.previous.preferences.theme);
+      }
+      toast.error("Couldn't save your theme. It was put back.");
+    },
+    onSettled: () => qc.invalidateQueries({ queryKey: SESSION_KEY }),
   });
   return (
     <Button
       variant="ghost"
       size="icon"
       aria-label={dark ? "Switch to light theme" : "Switch to dark theme"}
-      loading={m.isPending}
       onClick={() => m.mutate(dark ? "LIGHT" : "DARK")}
     >
       {dark ? <Sun aria-hidden /> : <Moon aria-hidden />}

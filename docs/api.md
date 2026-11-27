@@ -21,4 +21,4 @@
 - `projects`: `GET /` (`?status`), `POST /`, `GET|PATCH|DELETE /:id`, `POST /:id/restore`. Delete is soft.
 - `tasks`: `GET /` with `status, priority, projectId, categoryId, dueFrom, dueTo, overdue, q, sort` (`dueAt|priority|createdAt|title`, `-` prefix = descending); `POST /`, `GET|PATCH|DELETE /:id`, `POST /:id/{complete|reopen|cancel|restore}`. `PATCH` cannot set `completed`/`cancelled`; use the action endpoints.
 - Recurring tasks: `POST /tasks` with `recurrence: { rule, localTime, timezone?, startDate? }`. `PATCH|DELETE /tasks/:id?scope=this|future|series` (default `this`). `series`/`future` accept only title, description, notes, priority, category, project, estimate and `dueAt` (changes the time of day).
-- Non-UUID ids are 404. `GET /tasks` tops up each active series' occurrences (idempotent), so it performs writes.
+- `GET /tasks?groupRepeats=true` shows each repeating series once (its next open occurrence, with `seriesSummary` such as "Weekdays at 09:30"); one-off tasks and completed or cancelled occurrences are listed normally. Non-UUID ids are 404. `GET /tasks` tops up each active series' occurrences (idempotent), so it performs writes.

@@ -31,6 +31,7 @@ const task = (over: Record<string, unknown> = {}) => ({
   completedAt: null,
   seriesId: null,
   occurrenceDate: null,
+  seriesSummary: null,
   overdue: false,
   createdAt: "2026-11-26T00:00:00.000Z",
   updatedAt: "2026-11-26T00:00:00.000Z",
@@ -64,14 +65,32 @@ describe("TasksPage", () => {
     expect(f).toHaveBeenCalledTimes(2);
   });
 
-  it("hides distant repeats by default and can show them all", async () => {
+  it("shows each repeating task once by default, and can show every occurrence", async () => {
     const f = vi.spyOn(globalThis, "fetch").mockResolvedValue(json({ items: [], nextCursor: null }));
     wrap(<TasksPage />);
     await screen.findByText("No tasks yet");
     const urls = () => f.mock.calls.map(([u]) => String(u)).filter((u) => u.includes("/tasks?"));
-    expect(urls().some((u) => u.includes("horizonDays=2"))).toBe(true);
-    await userEvent.click(screen.getByLabelText("Show all upcoming repeats"));
-    await waitFor(() => expect(urls().some((u) => !u.includes("horizonDays"))).toBe(true));
+    expect(urls().some((u) => u.includes("groupRepeats=true"))).toBe(true);
+    await userEvent.click(screen.getByLabelText("Show every upcoming repeat"));
+    await waitFor(() => expect(urls().some((u) => !u.includes("groupRepeats"))).toBe(true));
+  });
+
+  it("describes a repeating task's rule in plain words on its row", async () => {
+    vi.spyOn(globalThis, "fetch").mockResolvedValue(
+      json({
+        items: [
+          task({
+            title: "Team standup",
+            seriesId: "22222222-2222-4222-8222-222222222222",
+            seriesSummary: "Weekdays at 09:30",
+            dueAt: "2026-11-30T03:30:00.000Z",
+          }),
+        ],
+        nextCursor: null,
+      }),
+    );
+    wrap(<TasksPage />);
+    expect(await screen.findByText("Repeats · Weekdays at 09:30")).toBeInTheDocument();
   });
 
   it("writes priority in sentence case", async () => {

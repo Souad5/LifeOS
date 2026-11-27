@@ -125,8 +125,11 @@ export const listTasksQuerySchema = z.object({
   goalId: uuid.optional(),
   dueFrom: isoInstant.optional(),
   dueTo: isoInstant.optional(),
-  /** Hide recurring occurrences due more than this many days from now (one-off tasks are never hidden). */
-  horizonDays: z.coerce.number().int().min(1).max(365).optional(),
+  /** Show each repeating task once (its next open occurrence) instead of every occurrence. */
+  groupRepeats: z
+    .enum(["true", "false"])
+    .transform((v) => v === "true")
+    .optional(),
   overdue: z
     .enum(["true", "false"])
     .transform((v) => v === "true")
@@ -169,8 +172,42 @@ export interface TaskDto {
   completedAt: string | null;
   seriesId: string | null;
   occurrenceDate: string | null;
+  /** Plain-language repeat rule, e.g. "Weekdays at 09:30". Only set on list results for repeating tasks. */
+  seriesSummary: string | null;
   /** Derived: open and past due. Never stored. */
   overdue: boolean;
   createdAt: string;
   updatedAt: string;
+}
+
+const ORDINAL = (n: number) => {
+  const rest = n % 100;
+  if (rest >= 11 && rest <= 13) return `${n}th`;
+  return `${n}${({ 1: "st", 2: "nd", 3: "rd" } as Record<number, string>)[n % 10] ?? "th"}`;
+};
+const DAY_NAMES = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+
+/** A repeat rule in plain words, e.g. "Weekdays at 09:30". */
+export function describeRecurrence(rule: RecurrenceRule, localTime: string): string {
+  let base: string;
+  if (rule.kind === "daily") base = "Every day";
+  else if (rule.kind === "every_n_days") base = `Every ${rule.n} days`;
+  else if (rule.kind === "monthly_day") base = `Monthly on the ${ORDINAL(rule.day)}`;
+  else {
+    const days = [...new Set(rule.days)].sort((a, b) => a - b);
+    if (days.length === 7) base = "Every day";
+    else if (days.join() === "1,2,3,4,5") base = "Weekdays";
+    else
+      base = days
+        .map((d) => DAY_NAMES[d])
+        .sort((a, b) => DAY_NAMES.indexOf(a!) - DAY_NAMES.indexOf(b!))
+        .join(", ");
+  }
+  let end = "";
+  if (rule.until) {
+    const [y, m, d] = rule.until.split("-").map(Number) as [number, number, number];
+    end = `, until ${d} ${MONTHS[m - 1]} ${y}`;
+  } else if (rule.count) end = `, ${rule.count} times`;
+  return `${base} at ${localTime}${end}`;
 }

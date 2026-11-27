@@ -1,4 +1,11 @@
-import type { CreateTaskInput, ListTasksQuery, TaskDto, UpdateTaskInput } from "@lifeos/shared";
+import {
+  describeRecurrence,
+  type CreateTaskInput,
+  type ListTasksQuery,
+  type RecurrenceRule,
+  type TaskDto,
+  type UpdateTaskInput,
+} from "@lifeos/shared";
 import type { Prisma, Task } from "@prisma/client";
 import type { Db, Tx } from "../../lib/db";
 import { AppError, notFound } from "../../lib/errors";
@@ -12,7 +19,7 @@ const lower = <T extends string>(s: T) => s.toLowerCase() as Lowercase<T>;
 const upper = (s?: string) => s?.toUpperCase() as never;
 const at = (s: string | null | undefined) => (s ? new Date(s) : s);
 
-export function toTaskDto(t: Task, now = new Date()): TaskDto {
+export function toTaskDto(t: Task, now = new Date(), seriesSummary: string | null = null): TaskDto {
   const open = t.status === "TODO" || t.status === "IN_PROGRESS";
   return {
     id: t.id,
@@ -32,6 +39,7 @@ export function toTaskDto(t: Task, now = new Date()): TaskDto {
     completedAt: iso(t.completedAt),
     seriesId: t.seriesId,
     occurrenceDate: day(t.occurrenceDate),
+    seriesSummary,
     overdue: open && t.deletedAt === null && t.dueAt !== null && t.dueAt < now,
     createdAt: t.createdAt.toISOString(),
     updatedAt: t.updatedAt.toISOString(),
@@ -196,7 +204,12 @@ export function orderBy(sort?: string): Prisma.TaskOrderByWithRelationInput[] {
   return [primary, { id: "asc" }];
 }
 
-export function listWhere(userId: string, q: ListTasksQuery, now: Date): Prisma.TaskWhereInput {
+export function listWhere(
+  userId: string,
+  q: ListTasksQuery,
+  now: Date,
+  nextRepeatIds?: string[],
+): Prisma.TaskWhereInput {
   const and: Prisma.TaskWhereInput[] = [];
   if (q.overdue !== undefined) {
     const overdue: Prisma.TaskWhereInput = { status: { in: [...OPEN] }, dueAt: { lt: now } };
@@ -207,9 +220,9 @@ export function listWhere(userId: string, q: ListTasksQuery, now: Date): Prisma.
         : { OR: [{ status: { notIn: [...OPEN] } }, { dueAt: null }, { dueAt: { gte: now } }] },
     );
   }
-  if (q.horizonDays) {
-    const cutoff = new Date(now.getTime() + q.horizonDays * 86_400_000);
-    and.push({ OR: [{ seriesId: null }, { dueAt: { lte: cutoff } }] });
+  if (nextRepeatIds) {
+    // Only the next open occurrence of each series; one-off tasks and finished history are unaffected.
+    and.push({ OR: [{ seriesId: null }, { status: { notIn: [...OPEN] } }, { id: { in: nextRepeatIds } }] });
   }
   if (q.q) {
     and.push({
@@ -242,11 +255,37 @@ export function listWhere(userId: string, q: ListTasksQuery, now: Date): Prisma.
 export async function listTasks(db: Db, userId: string, q: ListTasksQuery) {
   await ensureAllHorizons(db, userId);
   const now = new Date();
-  const where = listWhere(userId, q, now);
+  let nextRepeatIds: string[] | undefined;
+  if (q.groupRepeats) {
+    const next = await db.task.findMany({
+      where: { userId, deletedAt: null, seriesId: { not: null }, status: { in: [...OPEN] } },
+      orderBy: [{ seriesId: "asc" }, { occurrenceDate: "asc" }],
+      distinct: ["seriesId"],
+      select: { id: true },
+    });
+    nextRepeatIds = next.map((r) => r.id);
+  }
+  const where = listWhere(userId, q, now, nextRepeatIds);
   const page = await paginate(
-    (p) => db.task.findMany({ where, orderBy: orderBy(q.sort), ...p }),
+    (p) =>
+      db.task.findMany({
+        where,
+        orderBy: orderBy(q.sort),
+        include: { series: { select: { rule: true, localTime: true } } },
+        ...p,
+      }),
     q.limit,
     q.cursor,
   );
-  return { items: page.items.map((t) => toTaskDto(t, now)), nextCursor: page.nextCursor };
+  return {
+    items: page.items.map((t) => {
+      const series = (t as typeof t & { series: { rule: unknown; localTime: string } | null }).series;
+      return toTaskDto(
+        t,
+        now,
+        series ? describeRecurrence(series.rule as RecurrenceRule, series.localTime) : null,
+      );
+    }),
+    nextCursor: page.nextCursor,
+  };
 }

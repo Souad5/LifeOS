@@ -26,6 +26,7 @@ const task = (over: Partial<TaskDto>): TaskDto => ({
   completedAt: null,
   seriesId: null,
   occurrenceDate: null,
+  seriesSummary: null,
   overdue: false,
   createdAt: "2026-11-27T00:00:00.000Z",
   updatedAt: "2026-11-27T00:00:00.000Z",

@@ -108,27 +108,81 @@ describe("generation", () => {
   });
 });
 
-describe("list horizon", () => {
-  it("horizonDays hides repeats beyond the window but keeps one-off tasks and nearer repeats", async () => {
+describe("grouping repeats in the task list", () => {
+  const list = async (u: U, qs = "") =>
+    (await as(app, u).get(`/api/v1/tasks?limit=100${qs}`)).body.data.items as {
+      id: string;
+      title: string;
+      seriesId: string | null;
+      occurrenceDate: string | null;
+      status: string;
+      seriesSummary: string | null;
+    }[];
+
+  it("groupRepeats shows one row per series (its next open occurrence) and leaves one-off tasks alone", async () => {
     const u = await makeUser();
-    await mkSeries(u); // 61 daily occurrences, today .. today+60
+    const first = await mkSeries(u);
     await as(app, u)
       .post("/api/v1/tasks")
-      .send({ title: "Far one-off", dueAt: `${plus(dhakaToday(), 45)}T05:00:00.000Z` });
+      .send({ title: "One-off", dueAt: `${plus(dhakaToday(), 45)}T05:00:00.000Z` });
     await as(app, u).post("/api/v1/tasks").send({ title: "No date" });
-    const list = async (qs: string) =>
-      (await as(app, u).get(`/api/v1/tasks?limit=100${qs}`)).body.data.items as {
-        title: string;
-        seriesId: string | null;
-      }[];
-    const all = await list("");
-    expect(all.filter((t) => t.seriesId)).toHaveLength(61);
-    const near = await list("&horizonDays=7");
-    const repeats = near.filter((t) => t.seriesId);
-    expect(repeats.length).toBeGreaterThanOrEqual(7);
-    expect(repeats.length).toBeLessThanOrEqual(9);
-    expect(near.map((t) => t.title)).toEqual(expect.arrayContaining(["Far one-off", "No date"]));
-    expect((await as(app, u).get("/api/v1/tasks?horizonDays=0")).status).toBe(400);
+    expect((await list(u)).filter((t) => t.seriesId)).toHaveLength(61); // default is unchanged
+    const grouped = await list(u, "&groupRepeats=true");
+    const repeats = grouped.filter((t) => t.seriesId);
+    expect(repeats).toHaveLength(1);
+    expect(repeats[0]).toMatchObject({
+      seriesId: first.seriesId,
+      occurrenceDate: dhakaToday(),
+      seriesSummary: "Every day at 09:00",
+    });
+    expect(grouped.map((t) => t.title)).toEqual(expect.arrayContaining(["One-off", "No date"]));
+  });
+
+  it("each series gets its own row", async () => {
+    const u = await makeUser();
+    await mkSeries(u);
+    await mkSeries(u, { kind: "weekdays", days: [0, 1, 2, 3, 4, 5, 6] }, { title: "Stretch" });
+    const repeats = (await list(u, "&groupRepeats=true")).filter((t) => t.seriesId);
+    expect(new Set(repeats.map((t) => t.seriesId)).size).toBe(2);
+    expect(repeats).toHaveLength(2);
+  });
+
+  it("completing the shown occurrence reveals the next one; completed history is listed normally", async () => {
+    const u = await makeUser();
+    const first = await mkSeries(u);
+    await as(app, u).post(`/api/v1/tasks/${first.id}/complete`);
+    const open = (await list(u, "&groupRepeats=true&status=todo")).filter((t) => t.seriesId);
+    expect(open).toHaveLength(1);
+    expect(open[0]!.occurrenceDate).toBe(plus(dhakaToday(), 1));
+    const done = (await list(u, "&groupRepeats=true&status=completed")).filter((t) => t.seriesId);
+    expect(done.map((t) => t.id)).toEqual([first.id]);
+  });
+
+  it("an overdue earlier occurrence is the one shown, so it can't hide", async () => {
+    const u = await makeUser();
+    const first = await mkSeries(u, { kind: "daily" }, {});
+    // Make today's occurrence overdue by moving its due time into the past; it is still the earliest open one.
+    await db.task.update({ where: { id: first.id }, data: { dueAt: new Date("2020-01-01T00:00:00Z") } });
+    const shown = (await list(u, "&groupRepeats=true")).filter((t) => t.seriesId);
+    expect(shown.map((t) => t.id)).toEqual([first.id]);
+  });
+
+  it("deleted occurrences and other owners' series are never shown", async () => {
+    const a = await makeUser("a@example.test");
+    const b = await makeUser("b@example.test");
+    const first = await mkSeries(a);
+    await mkSeries(b);
+    await as(app, a).delete(`/api/v1/tasks/${first.id}?scope=this`);
+    const mine = (await list(a, "&groupRepeats=true")).filter((t) => t.seriesId);
+    expect(mine).toHaveLength(1);
+    expect(mine[0]!.occurrenceDate).toBe(plus(dhakaToday(), 1));
+    expect((await list(b, "&groupRepeats=true")).filter((t) => t.seriesId)).toHaveLength(1);
+  });
+
+  it("non-recurring tasks have no summary", async () => {
+    const u = await makeUser();
+    await as(app, u).post("/api/v1/tasks").send({ title: "Plain" });
+    expect((await list(u))[0]!.seriesSummary).toBeNull();
   });
 });
 

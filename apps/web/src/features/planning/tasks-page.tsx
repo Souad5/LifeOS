@@ -37,7 +37,7 @@ export function TasksPage() {
       listTasks({
         status: status === "all" ? undefined : status,
         sort: "dueAt",
-        horizonDays: allRepeats ? undefined : 2,
+        groupRepeats: allRepeats ? undefined : true,
       }),
   });
   // The navbar's quick-add button links here with ?new=1; open the form once, then tidy the URL.
@@ -117,7 +117,7 @@ export function TasksPage() {
             onCheckedChange={(c) => setAllRepeats(c === true)}
           />
           <Label htmlFor="all-repeats" className="text-sm font-normal">
-            Show all upcoming repeats
+            Show every upcoming repeat
           </Label>
         </div>
       </div>
@@ -183,7 +183,7 @@ export function TasksPage() {
                   )}
                   {t.status === "in_progress" && <span>In progress</span>}
                   {t.status === "cancelled" && <span>Cancelled</span>}
-                  {t.seriesId && <span>Repeats</span>}
+                  {t.seriesId && <span>{t.seriesSummary ? `Repeats · ${t.seriesSummary}` : "Repeats"}</span>}
                 </p>
               </div>
               <RowMenu

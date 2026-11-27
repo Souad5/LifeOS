@@ -424,7 +424,7 @@ describe("AccountsPage", () => {
       "/finance/accounts": () => json([start]),
     });
     wrap(<AccountsPage />);
-    await screen.findByText("৳4,520.00");
+    expect(await screen.findAllByText("৳4,520.00")).toHaveLength(2); // the row and the total
     await userEvent.click(screen.getByRole("button", { name: "More actions for Cash" }));
     await userEvent.click(await screen.findByRole("menuitem", { name: "Edit" }));
     const dialog = await screen.findByRole("dialog", { name: "Edit account" });

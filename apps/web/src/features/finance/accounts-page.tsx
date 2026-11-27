@@ -117,6 +117,7 @@ export function AccountsPage() {
   const q = useAccounts(true);
   const [creating, setCreating] = useState(false);
   const [editing, setEditing] = useState<AccountDto | null>(null);
+  const total = (q.data ?? []).filter((a) => !a.archived).reduce((sum, a) => sum + a.balanceMinor, 0);
   const refresh = () => void qc.invalidateQueries({ queryKey: ["finance"] });
   const fail = (e: unknown) => toast.error(e instanceof ApiError ? e.message : "Something went wrong");
   const archive = useMutation({
@@ -147,6 +148,11 @@ export function AccountsPage() {
             <p className="text-xs text-muted-foreground">
               {TYPE_LABEL[a.type]}
               {a.archived && " · Archived"}
+            </p>
+            <p className="text-xs text-muted-foreground">
+              Started with {formatMoney(a.openingBalanceMinor)} · since then{" "}
+              {a.balanceMinor - a.openingBalanceMinor >= 0 ? "+" : "-"}
+              {formatMoney(Math.abs(a.balanceMinor - a.openingBalanceMinor))}
             </p>
           </>
         );
@@ -198,7 +204,11 @@ export function AccountsPage() {
 
   return (
     <div className="space-y-4">
-      <div className="flex justify-end">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <p className="text-xs text-muted-foreground">Total across your accounts</p>
+          <p className="text-2xl font-semibold tabular-nums">{formatMoney(total)}</p>
+        </div>
         <Button onClick={() => setCreating(true)}>
           <Plus aria-hidden /> New account
         </Button>
@@ -214,9 +224,21 @@ export function AccountsPage() {
       {q.data && q.data.length > 0 && (
         <DataTable data={q.data} columns={columns} label="Accounts" getRowId={(a) => a.id} />
       )}
-      <p className="text-xs text-muted-foreground">
-        An account with history can't be deleted; archive it instead. Archived accounts take no new entries.
-      </p>
+      <div className="space-y-1 rounded-lg bg-muted/50 p-3 text-sm text-muted-foreground">
+        <p className="font-medium text-foreground">How accounts work</p>
+        <p>
+          An account is one wallet or bank account. Its balance is what it started with, plus what changed
+          since.
+        </p>
+        <ul className="list-disc space-y-0.5 pl-5">
+          <li>Money you already have: enter it once as the opening balance.</li>
+          <li>Money you earn or spend: add it in Transactions (Income or Expense).</li>
+          <li>Moving money between your own accounts: add a Transfer.</li>
+        </ul>
+        <p className="text-xs">
+          An account with history can't be deleted; archive it instead. Archived accounts take no new entries.
+        </p>
+      </div>
       <Dialog open={editing !== null} onOpenChange={(o) => !o && setEditing(null)}>
         <DialogContent className="sm:max-w-md">
           <DialogHeader>

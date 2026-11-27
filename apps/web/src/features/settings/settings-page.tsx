@@ -35,12 +35,12 @@ function Section({
   children: ReactNode;
 }) {
   return (
-    <section className="grid gap-x-10 gap-y-4 border-t py-8 first:border-t-0 first:pt-0 lg:grid-cols-[14rem_minmax(0,1fr)]">
-      <div>
+    <section className="grid grid-cols-1 gap-x-10 gap-y-4 border-t py-8 first:border-t-0 first:pt-0 lg:grid-cols-[14rem_minmax(0,1fr)]">
+      <div className="min-w-0">
         <h2 className="text-sm font-semibold">{title}</h2>
         {description && <p className="mt-1 text-xs text-muted-foreground">{description}</p>}
       </div>
-      <div>{children}</div>
+      <div className="min-w-0">{children}</div>
     </section>
   );
 }
@@ -339,10 +339,10 @@ function SessionsList() {
       {q.data && (
         <ul className="divide-y divide-border">
           {q.data.map((s) => (
-            <li key={s.id} className="flex flex-wrap items-center justify-between gap-2 py-3">
+            <li key={s.id} className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 py-3">
               <div className="min-w-0">
-                <p className="truncate text-sm font-medium">
-                  {s.userAgent ?? "Unknown device"}
+                <p className="text-sm font-medium break-words" title={s.userAgent ?? undefined}>
+                  {deviceName(s.userAgent)}
                   {s.current && (
                     <Badge variant="secondary" className="ml-2">
                       This device
@@ -369,6 +369,36 @@ function SessionsList() {
       )}
     </Section>
   );
+}
+
+/** A readable device name from a browser's user-agent text, e.g. "iPhone · Safari". */
+export function deviceName(ua: string | null | undefined): string {
+  if (!ua) return "Unknown device";
+  const os = /iPhone/.test(ua)
+    ? "iPhone"
+    : /iPad/.test(ua)
+      ? "iPad"
+      : /Android/.test(ua)
+        ? "Android"
+        : /Windows/.test(ua)
+          ? "Windows"
+          : /Mac OS X|Macintosh/.test(ua)
+            ? "Mac"
+            : /Linux|X11/.test(ua)
+              ? "Linux"
+              : null;
+  const browser = /Claude\//.test(ua)
+    ? "Claude app"
+    : /Edg\//.test(ua)
+      ? "Edge"
+      : /Firefox\//.test(ua) || /FxiOS/.test(ua)
+        ? "Firefox"
+        : /CriOS|Chrome\//.test(ua)
+          ? "Chrome"
+          : /Safari\//.test(ua)
+            ? "Safari"
+            : null;
+  return [os, browser].filter(Boolean).join(" · ") || "Unknown device";
 }
 
 export function DataExport() {

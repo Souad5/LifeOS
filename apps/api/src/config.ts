@@ -11,8 +11,20 @@ const envSchema = z.object({
 
 export type Config = z.infer<typeof envSchema> & { isProd: boolean };
 
+/**
+ * On Vercel the site and the API share one address, so the API can work out the allowed origin itself:
+ * the production address for production, the deployment's own address for previews.
+ * An explicit WEB_ORIGIN (e.g. a custom domain) always wins.
+ */
+function vercelOrigin(env: NodeJS.ProcessEnv): string | undefined {
+  if (env.VERCEL_ENV === "production" && env.VERCEL_PROJECT_PRODUCTION_URL)
+    return `https://${env.VERCEL_PROJECT_PRODUCTION_URL}`;
+  if (env.VERCEL_URL) return `https://${env.VERCEL_URL}`;
+  return undefined;
+}
+
 export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
-  const parsed = envSchema.safeParse(env);
+  const parsed = envSchema.safeParse({ ...env, WEB_ORIGIN: env.WEB_ORIGIN || vercelOrigin(env) });
   if (!parsed.success) {
     const issues = parsed.error.issues.map((i) => `${i.path.join(".")}: ${i.message}`).join("; ");
     throw new Error(`Invalid environment configuration: ${issues}`);

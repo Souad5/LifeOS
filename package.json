@@ -6,6 +6,8 @@
     "dev:api": "pnpm --filter @lifeos/api dev",
     "dev:web": "pnpm --filter @lifeos/web dev",
     "build": "pnpm --filter @lifeos/web build && pnpm --filter @lifeos/api typecheck",
+    "build:api": "pnpm --filter @lifeos/api build:vercel",
+    "vercel-build": "pnpm --filter @lifeos/api exec prisma generate && pnpm run build:api && pnpm --filter @lifeos/web build",
     "typecheck": "pnpm -r typecheck",
     "lint": "eslint .",
     "format": "prettier --write .",

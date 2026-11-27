@@ -22,13 +22,17 @@ export function FinanceLayout() {
       <PageHeader title="Finance" />
       <nav
         aria-label="Finance sections"
-        className="mb-5 flex gap-1 overflow-x-auto overflow-y-hidden border-b"
+        className="tabs-scroll mb-5 flex gap-1 overflow-x-auto overflow-y-hidden border-b"
       >
         {TABS.map((t) => (
           <NavLink
             key={t.to}
             to={t.to}
             end={t.end}
+            ref={(el) => {
+              if (el?.getAttribute("aria-current") === "page")
+                el.scrollIntoView?.({ inline: "center", block: "nearest" });
+            }}
             className={({ isActive }) =>
               cn(
                 "-mb-px whitespace-nowrap border-b-2 px-3 py-2.5 text-sm font-medium transition-colors",

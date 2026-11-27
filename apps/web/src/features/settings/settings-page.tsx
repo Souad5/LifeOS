@@ -443,7 +443,7 @@ export function SettingsPage() {
       <PageHeader title="Settings" />
       <nav
         aria-label="Settings sections"
-        className="mb-5 flex gap-1 overflow-x-auto overflow-y-hidden border-b"
+        className="tabs-scroll mb-5 flex gap-1 overflow-x-auto overflow-y-hidden border-b"
       >
         {TABS.map((t) => (
           <NavLink

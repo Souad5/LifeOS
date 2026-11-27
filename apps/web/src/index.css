@@ -155,6 +155,10 @@ label[for] {
   outline: 2px solid var(--ring);
   outline-offset: 2px;
 }
+/* The combobox search box draws its own frame; the global ring on top of it looks like a stray border. */
+[data-slot="combobox-input"]:focus-visible {
+  outline: none;
+}
 
 @keyframes skeleton-pulse {
   50% {
@@ -211,5 +215,14 @@ label[for] {
   scrollbar-width: none;
 }
 [data-sidebar="content"]::-webkit-scrollbar {
+  display: none;
+}
+
+/* Horizontally scrolling tab strips: swipe to scroll, no visible scrollbar. */
+.tabs-scroll {
+  scrollbar-width: none;
+  -webkit-overflow-scrolling: touch;
+}
+.tabs-scroll::-webkit-scrollbar {
   display: none;
 }

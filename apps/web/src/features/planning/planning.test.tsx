@@ -190,6 +190,7 @@ describe("navigation", () => {
       "Goals & Milestones",
       "Habits",
       "Finance",
+      "Analytics & Reports",
       "Settings",
     ]);
   });

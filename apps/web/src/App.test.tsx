@@ -162,8 +162,8 @@ describe("error pages", () => {
 describe("sections that are not built yet", () => {
   it("says so plainly, with no fake controls, and every other section is reachable from the sidebar", async () => {
     mockApi(authed);
-    renderAt("/reports");
-    expect(await screen.findByRole("heading", { name: "Analytics & Reports" })).toBeInTheDocument();
+    renderAt("/notifications");
+    expect(await screen.findByRole("heading", { name: "Notifications" })).toBeInTheDocument();
     expect(screen.getByText("Coming soon")).toBeInTheDocument();
     expect(screen.getByText(/isn't built yet/)).toBeInTheDocument();
     const side = screen.getByRole("navigation", { name: "Main" });

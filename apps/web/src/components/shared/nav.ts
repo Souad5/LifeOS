@@ -69,7 +69,6 @@ export const NAV_GROUPS: NavGroup[] = [
         to: "/reports",
         label: "Analytics & Reports",
         icon: BarChart3,
-        soon: true,
         blurb: "Productivity trends, habit consistency, spending reports and monthly reviews.",
       },
       {

@@ -8,4 +8,5 @@ export * from "./holidays";
 export * from "./money";
 export * from "./planning";
 export * from "./recurring-finance";
+export * from "./reports";
 export * from "./settings";

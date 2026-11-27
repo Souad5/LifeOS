@@ -205,3 +205,23 @@ label[for] {
   --sidebar-border: hsl(240 3.7% 15.9%);
   --sidebar-ring: hsl(217.2 91.2% 59.8%);
 }
+
+/* Sidebar scrollbar: always visible when the menu is taller than the screen (overlay scrollbars hide otherwise). */
+[data-sidebar="content"] {
+  overflow-y: scroll;
+  scrollbar-width: thin;
+  scrollbar-color: color-mix(in oklab, var(--sidebar-foreground) 35%, transparent) transparent;
+}
+[data-sidebar="content"]::-webkit-scrollbar {
+  width: 8px;
+}
+[data-sidebar="content"]::-webkit-scrollbar-thumb {
+  background: color-mix(in oklab, var(--sidebar-foreground) 35%, transparent);
+  border-radius: 9999px;
+}
+[data-sidebar="content"]::-webkit-scrollbar-track {
+  background: transparent;
+}
+[data-collapsible="icon"] [data-sidebar="content"] {
+  overflow-y: hidden;
+}

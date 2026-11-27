@@ -24,6 +24,7 @@ import {
   useSidebar,
 } from "@/components/ui/sidebar";
 import { useAuth } from "@/features/auth/auth-context";
+import { cn } from "@/lib/cn";
 import { NAV_GROUPS, isItemActive } from "./nav";
 
 function Brand() {
@@ -106,29 +107,48 @@ export function AppSidebar() {
       </SidebarHeader>
       <SidebarContent>
         <nav aria-label="Main" className="flex flex-col">
-          {NAV_GROUPS.map((g) => (
-            <SidebarGroup key={g.label} className="py-1">
-              <SidebarGroupLabel>{g.label}</SidebarGroupLabel>
-              <SidebarGroupContent>
-                <SidebarMenu>
-                  {g.items.map((item) => {
-                    const { to, label, icon: Icon, soon } = item;
-                    return (
-                      <SidebarMenuItem key={to}>
-                        <SidebarMenuButton asChild tooltip={label} isActive={isItemActive(item, pathname)}>
-                          <NavLink to={to} onClick={() => isMobile && setOpenMobile(false)}>
-                            <Icon aria-hidden />
-                            <span>{label}</span>
-                          </NavLink>
-                        </SidebarMenuButton>
-                        {soon && <SidebarMenuBadge className="text-[10px] uppercase">Soon</SidebarMenuBadge>}
-                      </SidebarMenuItem>
-                    );
-                  })}
-                </SidebarMenu>
-              </SidebarGroupContent>
-            </SidebarGroup>
-          ))}
+          {NAV_GROUPS.map((g) => {
+            const titleId = `nav-group-${g.label.toLowerCase()}`;
+            return (
+              <SidebarGroup key={g.label} role="group" aria-labelledby={titleId} className="px-2 py-2">
+                <SidebarGroupLabel
+                  id={titleId}
+                  className="h-7 px-2 text-[11px] font-semibold tracking-wider uppercase text-sidebar-foreground/60"
+                >
+                  {g.label}
+                </SidebarGroupLabel>
+                {/* Routes sit indented under their title, joined by a thin guide line. The line goes away when collapsed to icons. */}
+                <SidebarGroupContent className="mt-0.5 ml-3.5 w-auto min-w-0 border-l border-sidebar-border pl-2 group-data-[collapsible=icon]:ml-0 group-data-[collapsible=icon]:border-l-0 group-data-[collapsible=icon]:pl-0">
+                  <SidebarMenu className="gap-0.5">
+                    {g.items.map((item) => {
+                      const { to, label, icon: Icon, soon } = item;
+                      const active = isItemActive(item, pathname);
+                      return (
+                        <SidebarMenuItem
+                          key={to}
+                          className={cn(
+                            // An accent notch on the guide line marks the current page.
+                            active &&
+                              "before:absolute before:top-1.5 before:bottom-1.5 before:-left-[calc(0.5rem+1px)] before:w-0.5 before:rounded-full before:bg-sidebar-primary before:content-[''] group-data-[collapsible=icon]:before:hidden",
+                          )}
+                        >
+                          <SidebarMenuButton asChild tooltip={label} isActive={active}>
+                            <NavLink to={to} onClick={() => isMobile && setOpenMobile(false)}>
+                              <Icon aria-hidden />
+                              <span>{label}</span>
+                            </NavLink>
+                          </SidebarMenuButton>
+                          {soon && (
+                            <SidebarMenuBadge className="text-[10px] uppercase">Soon</SidebarMenuBadge>
+                          )}
+                        </SidebarMenuItem>
+                      );
+                    })}
+                  </SidebarMenu>
+                </SidebarGroupContent>
+              </SidebarGroup>
+            );
+          })}
         </nav>
       </SidebarContent>
       <SidebarFooter>

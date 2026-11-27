@@ -207,6 +207,27 @@ describe("navbar and sidebar", () => {
     expect(link).toHaveAttribute("data-active", "true"); // /projects belongs to this item
   });
 
+  it("each sidebar group is a named group holding its own routes, in order", async () => {
+    mockApi(authed);
+    renderAt("/tasks");
+    await screen.findByRole("navigation", { name: "Main" });
+    const expected: Record<string, string[]> = {
+      Overview: ["Dashboard"],
+      Plan: ["Today & Calendar", "Tasks & Projects", "Goals & Milestones", "Habits"],
+      Money: ["Finance"],
+      Life: ["Health & Wellness", "Journal & Notes"],
+      Insights: ["Analytics & Reports", "Notifications"],
+      Preferences: ["Settings"],
+    };
+    for (const [group, labels] of Object.entries(expected)) {
+      const g = screen.getByRole("group", { name: group });
+      const links = within(g)
+        .getAllByRole("link")
+        .map((a) => a.textContent!.replace(/Soon$/, "").trim());
+      expect(links).toEqual(labels);
+    }
+  });
+
   it("sidebar has a brand header, grouped sections, and a user card", async () => {
     mockApi(authed);
     renderAt("/tasks");

@@ -4,7 +4,9 @@ generator client {
 
 datasource db {
   provider = "postgresql"
-  url      = env("DATABASE_URL")
+  url       = env("DATABASE_URL")
+  // Migrations need a direct (non-pooled) connection; locally it is the same database.
+  directUrl = env("DIRECT_DATABASE_URL")
 }
 
 enum TimeFormat {

@@ -21,6 +21,17 @@ pnpm dev:web                # http://localhost:5173 (proxies /api)
 
 Open the web app: the first visit shows the one-time owner setup page.
 
+## Database on Neon
+
+`.env.local` (gitignored) overrides `.env`. For Neon, set `DATABASE_URL` to the pooled URL (host with `-pooler`) and `DIRECT_DATABASE_URL` to the same address without `-pooler`, then:
+
+```bash
+pnpm db:deploy   # apply migrations over the direct URL
+pnpm db:check    # reachable, all migrations applied, write test that rolls back
+```
+
+Never run `pnpm test` with a Neon `DATABASE_URL`/`TEST_DATABASE_URL`: tests truncate tables (they refuse any database not named `*_test`).
+
 ## Quality gates
 
 ```bash

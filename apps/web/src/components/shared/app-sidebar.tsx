@@ -26,6 +26,7 @@ import {
 import { useAuth } from "@/features/auth/auth-context";
 import { cn } from "@/lib/cn";
 import { NAV_GROUPS, isItemActive } from "./nav";
+import { useAttention } from "./use-attention";
 
 function Brand() {
   return (
@@ -100,6 +101,7 @@ function UserCard() {
 export function AppSidebar() {
   const { pathname } = useLocation();
   const { isMobile, setOpenMobile } = useSidebar();
+  const { dueBills } = useAttention();
   return (
     <Sidebar collapsible="icon">
       <SidebarHeader>
@@ -138,6 +140,12 @@ export function AppSidebar() {
                               <span>{label}</span>
                             </NavLink>
                           </SidebarMenuButton>
+                          {to === "/finance" && dueBills > 0 && (
+                            <SidebarMenuBadge>
+                              {dueBills}
+                              <span className="sr-only"> due</span>
+                            </SidebarMenuBadge>
+                          )}
                           {soon && (
                             <SidebarMenuBadge className="text-[10px] uppercase">Soon</SidebarMenuBadge>
                           )}

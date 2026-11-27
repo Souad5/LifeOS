@@ -159,14 +159,11 @@ describe("error pages", () => {
   });
 });
 
-describe("sections that are not built yet", () => {
-  it("says so plainly, with no fake controls, and every other section is reachable from the sidebar", async () => {
+describe("sidebar", () => {
+  it("lists only built sections, and every one is reachable", async () => {
     mockApi(authed);
-    renderAt("/notifications");
-    expect(await screen.findByRole("heading", { name: "Notifications" })).toBeInTheDocument();
-    expect(screen.getByText("Coming soon")).toBeInTheDocument();
-    expect(screen.getByText(/isn't built yet/)).toBeInTheDocument();
-    const side = screen.getByRole("navigation", { name: "Main" });
+    renderAt("/dashboard");
+    const side = await screen.findByRole("navigation", { name: "Main" });
     for (const name of [
       "Dashboard",
       "Today & Calendar",
@@ -174,14 +171,12 @@ describe("sections that are not built yet", () => {
       "Goals & Milestones",
       "Habits",
       "Finance",
-      "Health & Wellness",
-      "Journal & Notes",
       "Analytics & Reports",
-      "Notifications",
       "Settings",
     ]) {
       expect(within(side).getByRole("link", { name: new RegExp(name) })).toBeInTheDocument();
     }
+    expect(within(side).queryByText("Soon")).not.toBeInTheDocument();
   });
 
   it("Tasks & Projects pages are linked by tabs", async () => {
@@ -285,8 +280,7 @@ describe("navbar and sidebar", () => {
       Overview: ["Dashboard"],
       Plan: ["Today & Calendar", "Tasks & Projects", "Goals & Milestones", "Habits"],
       Money: ["Finance"],
-      Life: ["Health & Wellness", "Journal & Notes"],
-      Insights: ["Analytics & Reports", "Notifications"],
+      Insights: ["Analytics & Reports"],
       Preferences: ["Settings"],
     };
     for (const [group, labels] of Object.entries(expected)) {

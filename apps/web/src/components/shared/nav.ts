@@ -1,9 +1,6 @@
 import {
   BarChart3,
-  Bell,
-  BookOpen,
   CalendarDays,
-  HeartPulse,
   LayoutDashboard,
   ListChecks,
   Repeat,
@@ -44,25 +41,6 @@ export const NAV_GROUPS: NavGroup[] = [
     items: [{ to: "/finance", label: "Finance", icon: Wallet }],
   },
   {
-    label: "Life",
-    items: [
-      {
-        to: "/wellness",
-        label: "Health & Wellness",
-        icon: HeartPulse,
-        soon: true,
-        blurb: "Sleep, exercise, water, weight, mood and personal wellness logs.",
-      },
-      {
-        to: "/journal",
-        label: "Journal & Notes",
-        icon: BookOpen,
-        soon: true,
-        blurb: "Private daily journal, quick notes, tags and search.",
-      },
-    ],
-  },
-  {
     label: "Insights",
     items: [
       {
@@ -70,13 +48,6 @@ export const NAV_GROUPS: NavGroup[] = [
         label: "Analytics & Reports",
         icon: BarChart3,
         blurb: "Productivity trends, habit consistency, spending reports and monthly reviews.",
-      },
-      {
-        to: "/notifications",
-        label: "Notifications",
-        icon: Bell,
-        soon: true,
-        blurb: "Reminders, overdue tasks and upcoming events.",
       },
     ],
   },

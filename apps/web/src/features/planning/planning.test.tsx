@@ -176,10 +176,7 @@ describe("navigation", () => {
       "Goals & Milestones",
       "Habits",
       "Finance",
-      "Health & Wellness",
-      "Journal & Notes",
       "Analytics & Reports",
-      "Notifications",
       "Settings",
     ]);
     const built = items.filter((i) => !i.soon).map((i) => i.label);

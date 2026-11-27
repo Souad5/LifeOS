@@ -9,6 +9,7 @@ import { toast } from "sonner";
 import { SESSION_KEY, applyTheme, isDarkTheme, useAuth } from "@/features/auth/auth-context";
 import { api } from "@/lib/api";
 import { NAV_GROUPS, isItemActive } from "./nav";
+import { NotificationBell } from "./notification-bell";
 
 /** The nav group and item for this URL, shown as a breadcrumb. */
 const crumbs = (pathname: string) => {
@@ -89,6 +90,7 @@ export function Navbar() {
         <Plus aria-hidden />
         <span className="hidden sm:inline">New task</span>
       </Button>
+      <NotificationBell />
       <ThemeToggle />
     </header>
   );

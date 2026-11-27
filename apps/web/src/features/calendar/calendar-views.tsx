@@ -1,5 +1,5 @@
 import type { EventDto } from "@lifeos/shared";
-import { CalendarDays, CheckSquare, MapPin, Pencil, Trash2, CalendarClock } from "lucide-react";
+import { CalendarDays, CheckSquare, MapPin, PartyPopper, Pencil, Trash2, CalendarClock } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/cn";
@@ -14,6 +14,8 @@ export interface ViewCtx {
   onDeleteEvent: (e: EventDto) => void;
   onRescheduleTask: (t: PlacedTask) => void;
   onOpenDay: (date: string) => void;
+  /** Why a day is a day off: a holiday name, the weekend, or neither. */
+  dayOff: (date: string) => { holiday?: string; weekend: boolean };
 }
 
 const eventTime = (e: EventDto, ctx: ViewCtx) =>
@@ -90,16 +92,34 @@ function TaskRow({ t, ctx }: { t: PlacedTask; ctx: ViewCtx }) {
   );
 }
 
-export function DayAgenda({ items, ctx }: { items: DayItems; ctx: ViewCtx }) {
+function DayOffBadge({ date, ctx }: { date: string; ctx: ViewCtx }) {
+  const off = ctx.dayOff(date);
+  if (!off.holiday && !off.weekend) return null;
+  return (
+    <p className="flex items-center gap-1.5 text-sm font-medium text-warning">
+      <PartyPopper className="size-4" aria-hidden />
+      {off.holiday ? `Holiday: ${off.holiday}` : "Weekend"}
+      {off.holiday && off.weekend ? " (also a weekend)" : ""}
+    </p>
+  );
+}
+
+export function DayAgenda({ items, date, ctx }: { items: DayItems; date: string; ctx: ViewCtx }) {
   if (items.events.length === 0 && items.tasks.length === 0) {
     return (
-      <p className="rounded-xl bg-muted/50 px-4 py-10 text-center text-sm text-muted-foreground">
-        Nothing scheduled for this day
-      </p>
+      <div className="space-y-3">
+        <DayOffBadge date={date} ctx={ctx} />
+        <p className="rounded-xl bg-muted/50 px-4 py-10 text-center text-sm text-muted-foreground">
+          Nothing scheduled for this day
+        </p>
+      </div>
     );
   }
   return (
     <ul className="space-y-2">
+      <li className="empty:hidden">
+        <DayOffBadge date={date} ctx={ctx} />
+      </li>
       {items.events.map((e) => (
         <EventRow key={e.id} e={e} ctx={ctx} />
       ))}
@@ -124,11 +144,16 @@ export function WeekView({
       {days.map((d) => {
         const items = byDate.get(d) ?? { events: [], tasks: [] };
         const isToday = d === ctx.today;
+        const off = ctx.dayOff(d);
         return (
           <section
             key={d}
             aria-label={shortDate(d)}
-            className={cn("rounded-xl border bg-card p-2.5", isToday && "ring-2 ring-primary/40")}
+            className={cn(
+              "rounded-xl border bg-card p-2.5",
+              (off.holiday || off.weekend) && "bg-warning-soft/60",
+              isToday && "ring-2 ring-primary/40",
+            )}
           >
             <h3 className="mb-2 text-sm font-semibold">
               <button className="hover:underline" onClick={() => ctx.onOpenDay(d)}>
@@ -136,6 +161,12 @@ export function WeekView({
               </button>
               {isToday && <span className="ml-1.5 text-xs font-normal text-primary">Today</span>}
             </h3>
+            {(off.holiday || off.weekend) && (
+              <p className="mb-2 flex items-center gap-1 text-xs font-medium text-warning">
+                <PartyPopper className="size-3" aria-hidden />
+                {off.holiday ?? "Weekend"}
+              </p>
+            )}
             {items.events.length + items.tasks.length === 0 ? (
               <p className="text-xs text-muted-foreground">Nothing scheduled</p>
             ) : (
@@ -205,7 +236,9 @@ export function MonthView({
       "November",
       "December",
     ][m - 1];
-    return `${d} ${month}, ${n === 0 ? "no items" : `${n} ${n === 1 ? "item" : "items"}`}`;
+    const off = ctx.dayOff(date);
+    const why = off.holiday ? `, holiday: ${off.holiday}` : off.weekend ? ", weekend" : "";
+    return `${d} ${month}${why}, ${n === 0 ? "no items" : `${n} ${n === 1 ? "item" : "items"}`}`;
   };
   return (
     <div className="overflow-x-auto">
@@ -238,6 +271,7 @@ export function MonthView({
                   onClick={() => ctx.onOpenDay(date)}
                   className={cn(
                     "flex min-h-24 flex-col items-stretch gap-1 border-b border-r p-1.5 text-left align-top transition-colors hover:bg-muted/60 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none",
+                    ctx.dayOff(date).holiday || ctx.dayOff(date).weekend ? "bg-warning-soft/60" : "",
                     !inMonth && "bg-muted/30 text-muted-foreground",
                   )}
                 >
@@ -249,6 +283,11 @@ export function MonthView({
                   >
                     {Number(date.slice(8))}
                   </span>
+                  {ctx.dayOff(date).holiday && (
+                    <span className="truncate text-[11px] font-medium text-warning">
+                      {ctx.dayOff(date).holiday}
+                    </span>
+                  )}
                   {chips.slice(0, MAX).map((c) => (
                     <span
                       key={c.key}

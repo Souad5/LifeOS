@@ -1,6 +1,6 @@
 import type { EventDto } from "@lifeos/shared";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { ChevronLeft, ChevronRight, Plus } from "lucide-react";
+import { ChevronLeft, ChevronRight, PartyPopper, Plus } from "lucide-react";
 import { useMemo, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { toast } from "sonner";
@@ -18,6 +18,7 @@ import { cn } from "@/lib/cn";
 import { deleteEvent, getCalendar } from "./calendar-api";
 import { DayAgenda, MonthView, WeekView, type ViewCtx } from "./calendar-views";
 import { EventForm } from "./event-form";
+import { HolidaysDialog } from "./holidays-dialog";
 import { longDate, monthTitle, weekTitle } from "./format";
 import { TaskScheduleForm } from "./task-schedule-form";
 
@@ -34,6 +35,7 @@ export function CalendarPage() {
   const auth = useAuthOptional();
   const tz = auth?.preferences?.timezone ?? "Asia/Dhaka";
   const weekStartsOn = auth?.preferences?.weekStartsOn ?? 6;
+  const weekend = auth?.preferences?.weekendDays ?? [5, 6];
   const h12 = (auth?.preferences?.timeFormat ?? "H12") === "H12";
   const today = todayIn(tz);
 
@@ -65,6 +67,8 @@ export function CalendarPage() {
   });
   const byDate = useMemo(() => (q.data ? groupByDate(q.data, tz) : new Map()), [q.data, tz]);
 
+  const holidayNames = useMemo(() => new Map(q.data?.holidays.map((h) => [h.date, h.name]) ?? []), [q.data]);
+  const [holidaysOpen, setHolidaysOpen] = useState(false);
   const [editing, setEditing] = useState<"new" | EventDto | null>(null);
   const [deleting, setDeleting] = useState<EventDto | null>(null);
   const [rescheduling, setRescheduling] = useState<PlacedTask | null>(null);
@@ -89,6 +93,10 @@ export function CalendarPage() {
     onDeleteEvent: setDeleting,
     onRescheduleTask: setRescheduling,
     onOpenDay: (d) => go({ view: "day", date: d }),
+    dayOff: (d) => ({
+      holiday: holidayNames.get(d),
+      weekend: weekend.includes(new Date(`${d}T00:00:00Z`).getUTCDay()),
+    }),
   };
 
   const step = (dir: 1 | -1) =>
@@ -108,9 +116,14 @@ export function CalendarPage() {
       <PageHeader
         title="Today & Calendar"
         actions={
-          <Button onClick={() => setEditing("new")}>
-            <Plus aria-hidden /> New event
-          </Button>
+          <div className="flex gap-2">
+            <Button variant="outline" onClick={() => setHolidaysOpen(true)}>
+              <PartyPopper aria-hidden /> Holidays
+            </Button>
+            <Button onClick={() => setEditing("new")}>
+              <Plus aria-hidden /> New event
+            </Button>
+          </div>
         }
       />
       <div className="mb-4 flex flex-wrap items-center gap-2">
@@ -175,13 +188,19 @@ export function CalendarPage() {
               </ul>
             </section>
           )}
-          <DayAgenda items={byDate.get(date) ?? EMPTY} ctx={ctx} />
+          <DayAgenda items={byDate.get(date) ?? EMPTY} date={date} ctx={ctx} />
         </div>
       )}
       {q.data && view === "week" && <WeekView days={range.days} byDate={byDate} ctx={ctx} />}
       {q.data && view === "month" && range.grid && (
         <MonthView grid={range.grid} byDate={byDate} weekStartsOn={weekStartsOn} ctx={ctx} />
       )}
+
+      <HolidaysDialog
+        open={holidaysOpen}
+        onOpenChange={setHolidaysOpen}
+        initialYear={Number(date.slice(0, 4))}
+      />
 
       <Dialog open={editing !== null} onOpenChange={(o) => !o && setEditing(null)}>
         <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-lg">

@@ -18,7 +18,9 @@ import { Alert } from "@/components/ui/feedback";
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
 import { SelectField } from "@/components/ui/select-field";
+import { Checkbox } from "@/components/ui/checkbox";
 import { Field, Input, PasswordInput } from "@/components/ui/field";
+import { Label } from "@/components/ui/label";
 import { SESSION_KEY, useAuth } from "@/features/auth/auth-context";
 import { api, ApiError, applyFieldErrors, setCsrfToken } from "@/lib/api";
 
@@ -203,6 +205,39 @@ function PreferencesForm({ prefs }: { prefs: Preferences }) {
             />
           )}
         </Field>
+        <fieldset className="space-y-2 sm:col-span-2">
+          <legend className="text-sm font-medium">Weekend days</legend>
+          <p className="text-xs text-muted-foreground">
+            Shown shaded on the calendar. Bangladesh weekend is Friday and Saturday.
+          </p>
+          <Controller
+            control={form.control}
+            name="weekendDays"
+            render={({ field }) => (
+              <div className="flex flex-wrap gap-x-4 gap-y-1">
+                {["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].map((d, i) => (
+                  <div key={d} className="flex min-h-11 items-center gap-1.5 md:min-h-0">
+                    <Checkbox
+                      id={`weekend-${i}`}
+                      checked={field.value.includes(i)}
+                      onCheckedChange={(c) =>
+                        field.onChange(
+                          c === true ? [...field.value, i].sort() : field.value.filter((x) => x !== i),
+                        )
+                      }
+                    />
+                    <Label htmlFor={`weekend-${i}`} className="font-normal">
+                      {d}
+                    </Label>
+                  </div>
+                ))}
+              </div>
+            )}
+          />
+          {errors.weekendDays?.message && (
+            <p className="text-sm text-destructive">{errors.weekendDays.message}</p>
+          )}
+        </fieldset>
         <Field label="Currency" hint="Taka (৳). Other currencies aren't supported yet.">
           {(p) => <Input {...p} value="BDT (৳)" readOnly disabled />}
         </Field>

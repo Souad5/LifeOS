@@ -15,6 +15,11 @@ export const preferencesSchema = z.object({
   timezone: z.string().refine(TIME_ZONES_VALIDATOR, "Unknown IANA time zone"),
   currency: z.literal("BDT"), // MVP is single-currency; widen when multi-currency ships.
   weekStartsOn: z.number().int().min(0).max(6),
+  /** Days off every week, 0 = Sunday … 6 = Saturday. Bangladesh default: Friday and Saturday. */
+  weekendDays: z
+    .array(z.number().int().min(0).max(6))
+    .max(7)
+    .refine((d) => new Set(d).size === d.length, "Each day can be chosen once"),
   dateFormat: z.enum(DATE_FORMATS),
   timeFormat: z.enum(["H12", "H24"]),
   theme: z.enum(["LIGHT", "DARK", "SYSTEM"]),

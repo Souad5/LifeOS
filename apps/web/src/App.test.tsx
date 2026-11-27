@@ -21,6 +21,7 @@ const authed = {
     timezone: "Asia/Dhaka",
     currency: "BDT",
     weekStartsOn: 6,
+    weekendDays: [5, 6],
     dateFormat: "dd MMM yyyy",
     timeFormat: "H12",
     theme: "LIGHT",

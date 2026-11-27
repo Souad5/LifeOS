@@ -1,6 +1,6 @@
 import type { CalendarDto, CalendarTaskDto, EventDto } from "@lifeos/shared";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { render, screen, waitFor, within } from "@testing-library/react";
+import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -56,6 +56,7 @@ const dto = (
   range: { from, to, timezone: "Asia/Dhaka", startInstant: "", endInstant: "" },
   events,
   tasks,
+  holidays: [],
 });
 
 type Handler = (url: URL, init?: RequestInit) => Response;
@@ -226,7 +227,7 @@ describe("navigation and views", () => {
       ).toBe(true),
     );
     expect(await screen.findByRole("heading", { name: "November 2026" })).toBeInTheDocument();
-    const cell = screen.getByRole("button", { name: /27 November, 2 items/ });
+    const cell = screen.getByRole("button", { name: /27 November, weekend, 2 items/ });
     expect(within(cell).getByText("Dentist")).toBeInTheDocument();
     await userEvent.click(cell);
     expect(await screen.findByRole("heading", { name: /Friday, 27 November/ })).toBeInTheDocument();
@@ -386,5 +387,74 @@ describe("managing items", () => {
       const patch = f.mock.calls.find(([u, i]) => String(u).includes("/tasks/t1") && i?.method === "PATCH")!;
       expect(JSON.parse(String(patch[1]!.body))).toMatchObject({ dueAt: "2026-11-30T03:00:00.000Z" });
     });
+  });
+});
+
+describe("weekends and holidays", () => {
+  it("marks Friday as a weekend on the day view, and a government holiday by name", async () => {
+    api();
+    renderPage("/calendar?view=day&date=2026-11-27"); // a Friday
+    expect(await screen.findByText("Weekend")).toBeInTheDocument();
+    cleanup();
+    api({
+      calendar: (u) =>
+        json({
+          ...dto(u.searchParams.get("from")!, u.searchParams.get("to")!),
+          holidays: [{ id: "h1", date: "2026-12-16", name: "Victory Day" }],
+        }),
+    });
+    renderPage("/calendar?view=day&date=2026-12-16"); // a Wednesday
+    expect(await screen.findByText("Holiday: Victory Day")).toBeInTheDocument();
+    expect(screen.queryByText("Weekend")).toBeNull();
+  });
+
+  it("shows the weekend and holiday on the month grid with text, not just colour", async () => {
+    api({
+      calendar: (u) =>
+        json({
+          ...dto(u.searchParams.get("from")!, u.searchParams.get("to")!),
+          holidays: [{ id: "h1", date: "2026-12-16", name: "Victory Day" }],
+        }),
+    });
+    renderPage("/calendar?view=month&date=2026-12-10");
+    expect(
+      await screen.findByRole("button", { name: "16 December, holiday: Victory Day, no items" }),
+    ).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "11 December, weekend, no items" })).toBeInTheDocument(); // Friday
+    expect(screen.getByRole("button", { name: "12 December, weekend, no items" })).toBeInTheDocument(); // Saturday
+    expect(screen.getByRole("button", { name: "13 December, no items" })).toBeInTheDocument(); // Sunday works
+  });
+
+  it("adds a holiday and adds the fixed-date Bangladesh ones from the Holidays dialog", async () => {
+    let list: unknown[] = [];
+    const f = vi.spyOn(globalThis, "fetch").mockImplementation(async (input, init) => {
+      const url = new URL(String(input), "http://x");
+      const method = init?.method ?? "GET";
+      if (url.pathname.endsWith("/holidays/bd-defaults")) return json({ added: 6 }, 200);
+      if (url.pathname.endsWith("/holidays") && method === "POST") {
+        list = [{ id: "h1", ...JSON.parse(String(init!.body)) }];
+        return json(list[0], 201);
+      }
+      if (url.pathname.endsWith("/holidays")) return json(list);
+      if (url.pathname.endsWith("/calendar"))
+        return json(dto(url.searchParams.get("from")!, url.searchParams.get("to")!));
+      return json({ items: [], nextCursor: null });
+    });
+    renderPage("/calendar?view=day&date=2026-03-10");
+    await userEvent.click(await screen.findByRole("button", { name: "Holidays" }));
+    const dialog = await screen.findByRole("dialog", { name: "Holidays" });
+    expect(await within(dialog).findByText("No holidays added for 2026")).toBeInTheDocument();
+    await userEvent.type(within(dialog).getByLabelText("Date"), "2026-03-20");
+    await userEvent.type(within(dialog).getByLabelText("Name"), "Eid ul-Fitr");
+    await userEvent.click(within(dialog).getByRole("button", { name: "Add holiday" }));
+    expect(await within(dialog).findByText("Eid ul-Fitr")).toBeInTheDocument();
+    const post = f.mock.calls.find(([u, i]) => String(u).endsWith("/holidays") && i?.method === "POST")!;
+    expect(JSON.parse(String(post[1]!.body))).toEqual({ date: "2026-03-20", name: "Eid ul-Fitr" });
+    await userEvent.click(
+      within(dialog).getByRole("button", { name: "Add Bangladesh fixed-date holidays for 2026" }),
+    );
+    await waitFor(() =>
+      expect(f.mock.calls.some(([u]) => String(u).endsWith("/holidays/bd-defaults"))).toBe(true),
+    );
   });
 });

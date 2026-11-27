@@ -74,6 +74,7 @@ const calendar = (events: EventDto[] = []): CalendarDto => ({
   range: { from: "2026-11-27", to: "2026-12-03", timezone: "Asia/Dhaka", startInstant: "", endInstant: "" },
   events,
   tasks: [],
+  holidays: [],
 });
 const evt = (over: Partial<EventDto>): EventDto => ({
   id: crypto.randomUUID(),

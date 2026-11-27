@@ -127,6 +127,7 @@ describe("groupByDate", () => {
   });
   const cal = (events: EventDto[], tasks: CalendarTaskDto[], from: string, to: string): CalendarDto => ({
     range: { from, to, timezone: DHAKA, startInstant: "", endInstant: "" },
+    holidays: [],
     events,
     tasks,
   });

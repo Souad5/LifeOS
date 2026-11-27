@@ -12,6 +12,7 @@ import type { Db, Tx } from "../../lib/db";
 import { AppError, notFound } from "../../lib/errors";
 import { occurrenceInstant } from "../tasks/recurrence";
 import { addDays, userTimezone } from "../tasks/series";
+import { holidaysBetween } from "../holidays/service";
 
 type Client = Db | Tx;
 const day = (d: Date | null) => (d ? d.toISOString().slice(0, 10) : null);
@@ -146,7 +147,7 @@ export async function calendarView(db: Db, userId: string, from: string, to: str
   const tz = await userTimezone(db, userId);
   const start = occurrenceInstant(from, "00:00", tz);
   const end = occurrenceInstant(addDays(to, 1), "00:00", tz);
-  const [events, tasks] = await Promise.all([
+  const [events, tasks, holidays] = await Promise.all([
     db.calendarEvent.findMany({
       where: {
         userId,
@@ -167,11 +168,13 @@ export async function calendarView(db: Db, userId: string, from: string, to: str
       },
       orderBy: [{ scheduledStartAt: "asc" }, { dueAt: "asc" }, { id: "asc" }],
     }),
+    holidaysBetween(db, userId, from, to),
   ]);
   const now = new Date();
   return {
     range: { from, to, timezone: tz, startInstant: start.toISOString(), endInstant: end.toISOString() },
     events: events.map(toEventDto),
     tasks: tasks.map((t) => toCalendarTask(t, now)),
+    holidays,
   };
 }

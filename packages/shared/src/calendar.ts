@@ -1,4 +1,5 @@
 import { z } from "zod";
+import type { HolidayDto } from "./holidays";
 import { TIME_ZONES_VALIDATOR } from "./settings";
 
 const isoInstant = z.string().datetime();
@@ -88,4 +89,6 @@ export interface CalendarDto {
   range: { from: string; to: string; timezone: string; startInstant: string; endInstant: string };
   events: EventDto[];
   tasks: CalendarTaskDto[];
+  /** Public holidays inside the range. */
+  holidays: HolidayDto[];
 }

@@ -43,6 +43,7 @@ model User {
   milestones      Milestone[]
   accounts        Account[]
   calendarEvents  CalendarEvent[]
+  holidays        Holiday[]
   financeCategories FinanceCategory[]
   transactions    Transaction[]
   budgets         Budget[]
@@ -59,6 +60,7 @@ model UserPreferences {
   timezone     String          @default("Asia/Dhaka")
   currency     String          @default("BDT")
   weekStartsOn Int             @default(6) @map("week_starts_on") // 0=Sun .. 6=Sat
+  weekendDays  Int[]           @default([5, 6]) @map("weekend_days") // Friday and Saturday
   dateFormat   String          @default("dd MMM yyyy") @map("date_format")
   timeFormat   TimeFormat      @default(H12) @map("time_format")
   theme        ThemePreference @default(LIGHT)
@@ -67,6 +69,19 @@ model UserPreferences {
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@map("user_preferences")
+}
+
+model Holiday {
+  id        String   @id @default(uuid()) @db.Uuid
+  userId    String   @map("user_id") @db.Uuid
+  date      DateTime @db.Date
+  name      String
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, date])
+  @@map("holidays")
 }
 
 model Session {

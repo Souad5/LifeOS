@@ -8,7 +8,8 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { SelectField } from "@/components/ui/select-field";
 import { Skeleton } from "@/components/ui/skeleton";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { DataTable } from "@/components/shared/data-table";
+import type { ColumnDef } from "@tanstack/react-table";
 import { RowMenu, type RowAction } from "@/components/shared/row-menu";
 import { ConfirmDialog } from "@/features/planning/confirm-dialog";
 import { ApiError } from "@/lib/api";
@@ -80,6 +81,97 @@ export function TransactionsPage() {
     return t.description || catName(t.categoryId) || TYPE_LABEL[t.type]!;
   };
 
+  const signed = (t: TransactionDto) => (OUT.has(t.type) ? -t.amountMinor : t.amountMinor);
+  const columns: ColumnDef<TransactionDto, unknown>[] = [
+    {
+      id: "date",
+      header: "Date",
+      accessorFn: (t) => t.occurredAt,
+      meta: { className: "hidden w-28 md:table-cell" },
+      cell: ({ row }) => (
+        <span className="whitespace-nowrap text-muted-foreground">
+          {new Date(row.original.occurredAt).toLocaleDateString(undefined, {
+            day: "numeric",
+            month: "short",
+          })}
+        </span>
+      ),
+    },
+    {
+      id: "description",
+      header: "Description",
+      accessorFn: (t) => label(t).toLowerCase(),
+      meta: { className: "max-w-0 w-full" },
+      cell: ({ row }) => {
+        const t = row.original;
+        const secondary = [catName(t.categoryId), t.type.startsWith("debt") ? "Debt payment" : null]
+          .filter(Boolean)
+          .join(" · ");
+        return (
+          <>
+            <p className="truncate font-medium">{label(t)}</p>
+            <p className="truncate text-xs text-muted-foreground">
+              <span className="md:hidden">
+                {[shortDay(t.occurredAt), acctName(t.accountId), secondary].filter(Boolean).join(" · ")}
+              </span>
+              <span className="hidden md:inline">{secondary}</span>
+            </p>
+          </>
+        );
+      },
+    },
+    {
+      id: "account",
+      header: "Account",
+      accessorFn: (t) => acctName(t.accountId).toLowerCase(),
+      meta: { className: "hidden md:table-cell" },
+      cell: ({ row }) => <span className="text-muted-foreground">{acctName(row.original.accountId)}</span>,
+    },
+    {
+      id: "amount",
+      header: "Amount",
+      accessorFn: signed,
+      meta: { className: "text-right" },
+      cell: ({ row }) => {
+        const t = row.original;
+        return (
+          <span
+            className={`font-medium tabular-nums ${t.type === "income" || t.type === "refund" ? "text-success" : ""}`}
+          >
+            {OUT.has(t.type) ? "-" : "+"}
+            {formatMoney(t.amountMinor)}
+          </span>
+        );
+      },
+    },
+    {
+      id: "actions",
+      header: () => <span className="sr-only">Actions</span>,
+      enableSorting: false,
+      meta: { className: "w-10 text-right" },
+      cell: ({ row }) => {
+        const t = row.original;
+        const actions: RowAction[] = [
+          ...(!t.transferGroupId && !t.type.startsWith("debt")
+            ? [{ label: "Edit", icon: Pencil, onSelect: () => setForm(t) }]
+            : []),
+          ...(!t.type.startsWith("debt")
+            ? [
+                {
+                  label: t.transferGroupId ? "Delete transfer" : "Delete",
+                  icon: Trash2,
+                  destructive: true,
+                  separated: true,
+                  onSelect: () => setDeleting(t),
+                },
+              ]
+            : []),
+        ];
+        return actions.length > 0 ? <RowMenu label={label(t)} actions={actions} /> : null;
+      },
+    },
+  ];
+
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center gap-2">
@@ -135,72 +227,7 @@ export function TransactionsPage() {
         />
       )}
       {q.data && q.data.items.length > 0 && (
-        <Table>
-          <TableHeader>
-            <TableRow>
-              <TableHead className="hidden w-28 md:table-cell">Date</TableHead>
-              <TableHead>Description</TableHead>
-              <TableHead className="hidden md:table-cell">Account</TableHead>
-              <TableHead className="text-right">Amount</TableHead>
-              <TableHead className="w-10">
-                <span className="sr-only">Actions</span>
-              </TableHead>
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {q.data.items.map((t) => {
-              const actions: RowAction[] = [
-                ...(!t.transferGroupId && !t.type.startsWith("debt")
-                  ? [{ label: "Edit", icon: Pencil, onSelect: () => setForm(t) }]
-                  : []),
-                ...(!t.type.startsWith("debt")
-                  ? [
-                      {
-                        label: t.transferGroupId ? "Delete transfer" : "Delete",
-                        icon: Trash2,
-                        destructive: true,
-                        separated: true,
-                        onSelect: () => setDeleting(t),
-                      },
-                    ]
-                  : []),
-              ];
-              const secondary = [catName(t.categoryId), t.type.startsWith("debt") ? "Debt payment" : null]
-                .filter(Boolean)
-                .join(" · ");
-              return (
-                <TableRow key={t.id}>
-                  <TableCell className="hidden whitespace-nowrap text-muted-foreground md:table-cell">
-                    {new Date(t.occurredAt).toLocaleDateString(undefined, { day: "numeric", month: "short" })}
-                  </TableCell>
-                  <TableCell className="max-w-0">
-                    <p className="truncate font-medium">{label(t)}</p>
-                    <p className="truncate text-xs text-muted-foreground">
-                      <span className="md:hidden">
-                        {[shortDay(t.occurredAt), acctName(t.accountId), secondary]
-                          .filter(Boolean)
-                          .join(" · ")}
-                      </span>
-                      <span className="hidden md:inline">{secondary}</span>
-                    </p>
-                  </TableCell>
-                  <TableCell className="hidden text-muted-foreground md:table-cell">
-                    {acctName(t.accountId)}
-                  </TableCell>
-                  <TableCell
-                    className={`text-right font-medium tabular-nums ${t.type === "income" || t.type === "refund" ? "text-success" : ""}`}
-                  >
-                    {OUT.has(t.type) ? "-" : "+"}
-                    {formatMoney(t.amountMinor)}
-                  </TableCell>
-                  <TableCell className="text-right">
-                    {actions.length > 0 && <RowMenu label={label(t)} actions={actions} />}
-                  </TableCell>
-                </TableRow>
-              );
-            })}
-          </TableBody>
-        </Table>
+        <DataTable data={q.data.items} columns={columns} label="Transactions" getRowId={(t) => t.id} />
       )}
 
       <Dialog open={form !== null} onOpenChange={(o) => !o && setForm(null)}>

@@ -228,13 +228,13 @@ export function DashboardPage() {
             }}
           >
             {moneyQ.data && moneyQ.data.transactionCount > 0 && (
-              <dl className="grid grid-cols-3 gap-2 text-sm">
+              <dl className="grid gap-2 text-sm sm:grid-cols-3">
                 {[
                   ["Income", moneyQ.data.incomeMinor],
                   ["Expenses", moneyQ.data.expensesMinor],
                   ["Net", moneyQ.data.netCashFlowMinor],
                 ].map(([label, v]) => (
-                  <div key={label as string}>
+                  <div key={label as string} className="flex items-baseline justify-between gap-3 sm:block">
                     <dt className="text-xs text-muted-foreground">{label}</dt>
                     <dd className="font-semibold">{formatMoney(v as number)}</dd>
                   </div>

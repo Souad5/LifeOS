@@ -380,7 +380,7 @@ describe("TransactionsPage: table and row actions", () => {
         .getAllByRole("columnheader")
         .map((h) => h.textContent?.trim()),
     ).toEqual(["Date", "Description", "Account", "Amount", "Actions"]);
-    expect(within(table).getByText("-৳250.50").className).toMatch(/text-right/);
+    expect(within(table).getByText("-৳250.50").closest("td")!.className).toMatch(/text-right/);
     expect(screen.queryByRole("button", { name: "Delete Lunch" })).not.toBeInTheDocument(); // not loose on the row
     await userEvent.click(screen.getByRole("button", { name: "More actions for Lunch" }));
     expect(await screen.findByRole("menuitem", { name: "Edit" })).toBeInTheDocument();

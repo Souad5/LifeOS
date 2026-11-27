@@ -109,15 +109,20 @@ export function OverviewPage() {
               No transactions recorded this month
             </p>
           ) : (
-            <dl className="grid grid-cols-3 divide-x border-y">
+            <dl className="grid divide-y border-y sm:grid-cols-3 sm:divide-x sm:divide-y-0">
               {[
                 ["Income", q.data.incomeMinor],
                 ["Expenses", q.data.expensesMinor],
                 ["Net cash flow", q.data.netCashFlowMinor],
               ].map(([label, v], i) => (
-                <div key={label as string} className={i === 0 ? "py-3 pr-4" : "px-4 py-3"}>
+                <div
+                  key={label as string}
+                  className={`flex items-baseline justify-between gap-3 py-3 sm:block ${i === 0 ? "sm:pr-4" : "sm:px-4"}`}
+                >
                   <dt className="text-xs text-muted-foreground">{label}</dt>
-                  <dd className="mt-0.5 text-xl font-semibold tabular-nums">{formatMoney(v as number)}</dd>
+                  <dd className="text-lg font-semibold tabular-nums sm:mt-0.5 sm:text-xl">
+                    {formatMoney(v as number)}
+                  </dd>
                 </div>
               ))}
             </dl>

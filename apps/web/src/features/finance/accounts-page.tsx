@@ -10,7 +10,8 @@ import { Alert } from "@/components/ui/feedback";
 import { Field, Input } from "@/components/ui/field";
 import { SelectField } from "@/components/ui/select-field";
 import { Skeleton } from "@/components/ui/skeleton";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { DataTable } from "@/components/shared/data-table";
+import type { ColumnDef } from "@tanstack/react-table";
 import { RowMenu } from "@/components/shared/row-menu";
 import { ApiError } from "@/lib/api";
 import { createAccount, deleteAccount, updateAccount } from "./finance-api";
@@ -110,6 +111,68 @@ export function AccountsPage() {
     onError: fail,
   });
 
+  const columns: ColumnDef<AccountDto, unknown>[] = [
+    {
+      id: "account",
+      header: "Account",
+      accessorFn: (a) => a.name.toLowerCase(),
+      meta: { className: "w-full" },
+      cell: ({ row }) => {
+        const a = row.original;
+        return (
+          <>
+            <p className="font-medium">{a.name}</p>
+            <p className="text-xs text-muted-foreground">
+              {TYPE_LABEL[a.type]}
+              {a.archived && " · Archived"}
+            </p>
+          </>
+        );
+      },
+    },
+    {
+      id: "balance",
+      header: "Balance",
+      accessorFn: (a) => a.balanceMinor,
+      meta: { className: "text-right" },
+      cell: ({ row }) => (
+        <span
+          className={`font-semibold tabular-nums ${row.original.balanceMinor < 0 ? "text-destructive" : ""}`}
+        >
+          {formatMoney(row.original.balanceMinor)}
+        </span>
+      ),
+    },
+    {
+      id: "actions",
+      header: () => <span className="sr-only">Actions</span>,
+      enableSorting: false,
+      meta: { className: "w-10 text-right" },
+      cell: ({ row }) => {
+        const a = row.original;
+        return (
+          <RowMenu
+            label={a.name}
+            actions={[
+              {
+                label: a.archived ? "Unarchive" : "Archive",
+                icon: a.archived ? ArchiveRestore : Archive,
+                onSelect: () => archive.mutate(a),
+              },
+              {
+                label: "Delete",
+                icon: Trash2,
+                destructive: true,
+                separated: true,
+                onSelect: () => remove.mutate(a.id),
+              },
+            ]}
+          />
+        );
+      },
+    },
+  ];
+
   return (
     <div className="space-y-4">
       <div className="flex justify-end">
@@ -126,54 +189,7 @@ export function AccountsPage() {
         />
       )}
       {q.data && q.data.length > 0 && (
-        <Table>
-          <TableHeader>
-            <TableRow>
-              <TableHead>Account</TableHead>
-              <TableHead className="text-right">Balance</TableHead>
-              <TableHead className="w-10">
-                <span className="sr-only">Actions</span>
-              </TableHead>
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {q.data.map((a) => (
-              <TableRow key={a.id}>
-                <TableCell>
-                  <p className="font-medium">{a.name}</p>
-                  <p className="text-xs text-muted-foreground">
-                    {TYPE_LABEL[a.type]}
-                    {a.archived && " · Archived"}
-                  </p>
-                </TableCell>
-                <TableCell
-                  className={`text-right font-semibold tabular-nums ${a.balanceMinor < 0 ? "text-destructive" : ""}`}
-                >
-                  {formatMoney(a.balanceMinor)}
-                </TableCell>
-                <TableCell className="text-right">
-                  <RowMenu
-                    label={a.name}
-                    actions={[
-                      {
-                        label: a.archived ? "Unarchive" : "Archive",
-                        icon: a.archived ? ArchiveRestore : Archive,
-                        onSelect: () => archive.mutate(a),
-                      },
-                      {
-                        label: "Delete",
-                        icon: Trash2,
-                        destructive: true,
-                        separated: true,
-                        onSelect: () => remove.mutate(a.id),
-                      },
-                    ]}
-                  />
-                </TableCell>
-              </TableRow>
-            ))}
-          </TableBody>
-        </Table>
+        <DataTable data={q.data} columns={columns} label="Accounts" getRowId={(a) => a.id} />
       )}
       <p className="text-xs text-muted-foreground">
         An account with history can't be deleted; archive it instead. Archived accounts take no new entries.

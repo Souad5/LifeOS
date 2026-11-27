@@ -123,21 +123,54 @@ describe("HabitsPage", () => {
     await waitFor(() => expect(f.mock.calls.some(([, i]) => i?.method === "DELETE")).toBe(true));
   });
 
-  it("records an amount for quantity habits", async () => {
-    const f = vi
-      .spyOn(globalThis, "fetch")
-      .mockImplementation(async (_u, init) =>
-        init?.method === "PUT"
-          ? json({ date: TODAY, status: "completed", value: 8, note: null })
-          : json([habit({ title: "Water", trackingType: "quantity", targetValue: 8, unit: "glasses" })]),
-      );
+  it("counts a habit that repeats in a day: shows progress and adds one per tap", async () => {
+    const f = vi.spyOn(globalThis, "fetch").mockImplementation(async (_u, init) =>
+      init?.method === "PUT"
+        ? json({ date: TODAY, status: "incomplete", value: 3, note: null })
+        : json([
+            habit({
+              title: "Prayer",
+              trackingType: "quantity",
+              targetValue: 5,
+              unit: "prayers",
+              todayLog: { date: TODAY, status: "incomplete", value: 2, note: null },
+            }),
+          ]),
+    );
     renderPage();
-    await userEvent.type(await screen.findByLabelText("Water amount (glasses)"), "8");
-    await userEvent.click(screen.getByRole("button", { name: "Save Water" }));
+    expect(await screen.findByText(/2 \/ 5/)).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Add one to Prayer" }));
     await waitFor(() => {
       const put = f.mock.calls.find(([, i]) => i?.method === "PUT")!;
-      expect(JSON.parse(String(put[1]!.body))).toEqual({ value: 8 });
+      expect(JSON.parse(String(put[1]!.body))).toEqual({ value: 3 });
     });
+  });
+
+  it("removing the last count deletes the check-in, and reaching the goal shows Done", async () => {
+    const f = vi.spyOn(globalThis, "fetch").mockImplementation(async (_u, init) =>
+      init?.method === "DELETE"
+        ? json({ date: TODAY })
+        : json([
+            habit({
+              title: "Prayer",
+              trackingType: "quantity",
+              targetValue: 5,
+              unit: "prayers",
+              todayLog: { date: TODAY, status: "incomplete", value: 1, note: null },
+            }),
+            habit({
+              id: "22222222-2222-4222-8222-222222222222",
+              title: "Water",
+              trackingType: "quantity",
+              targetValue: 2,
+              todayLog: { date: TODAY, status: "completed", value: 2, note: null },
+            }),
+          ]),
+    );
+    renderPage();
+    expect(await screen.findByText("Done")).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Remove one from Prayer" }));
+    await waitFor(() => expect(f.mock.calls.some(([, i]) => i?.method === "DELETE")).toBe(true));
   });
 
   it("does not offer a check-in on an unscheduled day, and says so", async () => {

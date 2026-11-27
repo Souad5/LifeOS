@@ -9,6 +9,7 @@ import { Button } from "@/components/ui/button";
 import { RowMenu } from "@/components/shared/row-menu";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/field";
+import { Progress } from "@/components/ui/progress";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ConfirmDialog } from "@/features/planning/confirm-dialog";
 import { ApiError } from "@/lib/api";
@@ -56,6 +57,107 @@ function WeekStrip({ h }: { h: HabitDto }) {
         );
       })}
     </ol>
+  );
+}
+
+/** Counting habits ("5 prayers a day", "8 glasses of water"): tap +1 each time, see progress toward the goal. */
+function Counter({ h }: { h: HabitDto }) {
+  const qc = useQueryClient();
+  const today = h.recent[h.recent.length - 1]!.date;
+  const refresh = () => void qc.invalidateQueries({ queryKey: ["habits"] });
+  const count = h.todayLog?.status === "skipped" ? 0 : (h.todayLog?.value ?? 0);
+  const goal = h.targetValue;
+  const unit = h.unit ?? "times";
+  const log = useMutation({
+    mutationFn: (value: number) => (value <= 0 ? unlogHabit(h.id, today) : logHabit(h.id, today, { value })),
+    onSuccess: refresh,
+    onError: fail,
+  });
+  const skip = useMutation({
+    mutationFn: () => logHabit(h.id, today, { status: "skipped" }),
+    onSuccess: refresh,
+    onError: fail,
+  });
+  const undoSkip = useMutation({
+    mutationFn: () => unlogHabit(h.id, today),
+    onSuccess: refresh,
+    onError: fail,
+  });
+  const busy = log.isPending || skip.isPending || undoSkip.isPending;
+
+  if (!h.todayScheduled) return <p className="text-sm text-muted-foreground">Not scheduled today</p>;
+
+  if (h.todayLog?.status === "skipped") {
+    return (
+      <div className="flex items-center gap-2">
+        <Badge variant="secondary">Skipped today</Badge>
+        <Button
+          variant="ghost"
+          size="sm"
+          aria-label={`Undo ${h.title}`}
+          loading={undoSkip.isPending}
+          onClick={() => undoSkip.mutate()}
+        >
+          <Undo2 aria-hidden /> Undo
+        </Button>
+      </div>
+    );
+  }
+
+  const reached = goal ? count >= goal : count > 0;
+  return (
+    <div className="flex flex-wrap items-center gap-3">
+      <div className="min-w-32 space-y-1">
+        <p className="text-sm font-medium tabular-nums" aria-live="polite">
+          {count}
+          {goal ? ` / ${goal}` : ""} <span className="font-normal text-muted-foreground">{unit} today</span>
+          {reached && goal ? <span className="sr-only"> (goal reached)</span> : null}
+        </p>
+        {goal ? (
+          <Progress
+            value={Math.min(100, (count / goal) * 100)}
+            aria-label={`${h.title} progress`}
+            className="h-1.5"
+          />
+        ) : null}
+      </div>
+      <div className="flex items-center gap-1">
+        <Button
+          variant="outline"
+          size="icon"
+          aria-label={`Remove one from ${h.title}`}
+          disabled={busy || count === 0}
+          onClick={() => log.mutate(count - 1)}
+        >
+          <Minus aria-hidden />
+        </Button>
+        <Button
+          size="sm"
+          aria-label={`Add one to ${h.title}`}
+          loading={log.isPending}
+          disabled={busy}
+          onClick={() => log.mutate(count + 1)}
+        >
+          <Plus aria-hidden /> 1
+        </Button>
+        {reached && (
+          <Badge variant="default">
+            <Check aria-hidden className="size-3" /> Done
+          </Badge>
+        )}
+        {count === 0 && (
+          <Button
+            variant="ghost"
+            size="sm"
+            aria-label={`Skip ${h.title} today`}
+            disabled={busy}
+            onClick={() => skip.mutate()}
+          >
+            <SkipForward aria-hidden /> Skip
+          </Button>
+        )}
+      </div>
+    </div>
   );
 }
 
@@ -176,7 +278,7 @@ export function HabitsPage() {
     <>
       <PageHeader
         title="Habits"
-        description="Skipped and unscheduled days never count against you."
+        description="Count things like 5 prayers a day, or tick off a daily run. Skipped and unscheduled days never count against you."
         actions={
           <Button onClick={() => setCreating(true)}>
             <Plus aria-hidden /> New habit
@@ -206,7 +308,7 @@ export function HabitsPage() {
                   <span className="text-xs text-muted-foreground">{scheduleLabel(h)}</span>
                   {h.targetValue && (
                     <span className="text-xs text-muted-foreground">
-                      Goal {h.targetValue} {h.unit ?? ""}
+                      Goal {h.targetValue} {h.unit ?? (h.trackingType === "quantity" ? "times" : "")} a day
                     </span>
                   )}
                 </div>
@@ -226,7 +328,11 @@ export function HabitsPage() {
                 <WeekStrip h={h} />
               </div>
               <div className="flex flex-wrap items-center gap-2 md:justify-end">
-                <CheckIn key={`${h.id}-${h.todayLog?.status ?? "none"}`} h={h} />
+                {h.trackingType === "quantity" ? (
+                  <Counter h={h} />
+                ) : (
+                  <CheckIn key={`${h.id}-${h.todayLog?.status ?? "none"}`} h={h} />
+                )}
                 <RowMenu
                   label={h.title}
                   actions={[

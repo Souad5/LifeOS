@@ -12,7 +12,7 @@ import { createHabit } from "./habits-api";
 
 const TYPE_LABEL: Record<(typeof HABIT_TRACKING)[number], string> = {
   yes_no: "Yes / no (did it or not)",
-  quantity: "Quantity (e.g. glasses of water)",
+  quantity: "Count per day (e.g. 5 prayers, 8 glasses of water)",
   duration: "Duration (minutes)",
 };
 const DAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
@@ -34,7 +34,7 @@ export function HabitForm({ onSaved, onClose }: { onSaved: () => void; onClose: 
     title,
     trackingType: type,
     ...(type !== "yes_no" && target ? { targetValue: Number(target) } : {}),
-    ...(type === "quantity" && unit.trim() ? { unit: unit.trim() } : {}),
+    ...(type === "quantity" ? { unit: unit.trim() || "times" } : {}),
     ...(type === "duration" ? { unit: "min" } : {}),
     schedule:
       kind === "daily"
@@ -98,7 +98,7 @@ export function HabitForm({ onSaved, onClose }: { onSaved: () => void; onClose: 
       {type !== "yes_no" && (
         <div className="grid gap-4 sm:grid-cols-2">
           <Field
-            label={type === "duration" ? "Daily goal (minutes)" : "Daily goal"}
+            label={type === "duration" ? "Daily goal (minutes)" : "How many per day?"}
             error={errors.targetValue}
           >
             {(p) => (
@@ -106,7 +106,7 @@ export function HabitForm({ onSaved, onClose }: { onSaved: () => void; onClose: 
                 {...p}
                 type="number"
                 min={1}
-                placeholder="e.g. 8"
+                placeholder={type === "duration" ? "e.g. 30" : "e.g. 5"}
                 value={target}
                 onChange={(e) => setTarget(e.target.value)}
               />
@@ -117,7 +117,7 @@ export function HabitForm({ onSaved, onClose }: { onSaved: () => void; onClose: 
               {(p) => (
                 <Input
                   {...p}
-                  placeholder="e.g. glasses"
+                  placeholder="e.g. prayers, glasses (default: times)"
                   value={unit}
                   onChange={(e) => setUnit(e.target.value)}
                 />

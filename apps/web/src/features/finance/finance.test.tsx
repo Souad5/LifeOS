@@ -416,6 +416,32 @@ describe("AccountsPage", () => {
       });
     });
   });
+
+  it("edits an account's name and opening balance", async () => {
+    const start = { ...CASH, openingBalanceMinor: 1500000, balanceMinor: 452000 };
+    const f = route({
+      "PATCH /finance/accounts/": () => json(start),
+      "/finance/accounts": () => json([start]),
+    });
+    wrap(<AccountsPage />);
+    await screen.findByText("৳4,520.00");
+    await userEvent.click(screen.getByRole("button", { name: "More actions for Cash" }));
+    await userEvent.click(await screen.findByRole("menuitem", { name: "Edit" }));
+    const dialog = await screen.findByRole("dialog", { name: "Edit account" });
+    const opening = within(dialog).getByLabelText("Opening balance (৳)");
+    expect(opening).toHaveValue("15000.00");
+    await userEvent.clear(opening);
+    await userEvent.type(opening, "0");
+    await userEvent.click(within(dialog).getByRole("button", { name: "Save changes" }));
+    await waitFor(() => {
+      const patch = f.mock.calls.find(([, i]) => i?.method === "PATCH")!;
+      expect(JSON.parse(String(patch[1]!.body))).toEqual({
+        name: "Cash",
+        type: "cash",
+        openingBalanceMinor: 0,
+      });
+    });
+  });
 });
 
 describe("BudgetsPage", () => {

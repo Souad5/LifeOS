@@ -28,8 +28,10 @@ export const listAccounts = (includeArchived = false) =>
   api<AccountDto[]>(`/finance/accounts${includeArchived ? "?includeArchived=true" : ""}`);
 export const createAccount = (body: CreateAccountInput) =>
   api<AccountDto>("/finance/accounts", { method: "POST", body });
-export const updateAccount = (id: string, body: { archived?: boolean; name?: string }) =>
-  api<AccountDto>(`/finance/accounts/${id}`, { method: "PATCH", body });
+export const updateAccount = (
+  id: string,
+  body: { archived?: boolean; name?: string; type?: string; openingBalanceMinor?: number },
+) => api<AccountDto>(`/finance/accounts/${id}`, { method: "PATCH", body });
 export const deleteAccount = (id: string) =>
   api<{ id: string }>(`/finance/accounts/${id}`, { method: "DELETE" });
 

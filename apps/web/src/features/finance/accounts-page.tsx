@@ -1,6 +1,6 @@
 import { ACCOUNT_TYPES, formatMoney, type AccountDto, type AccountType } from "@lifeos/shared";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { Archive, ArchiveRestore, Plus, Trash2 } from "lucide-react";
+import { Archive, ArchiveRestore, Pencil, Plus, Trash2 } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
 import { EmptyState, ErrorState } from "@/components/shared/page";
@@ -24,16 +24,33 @@ const TYPE_LABEL: Record<AccountType, string> = {
   other: "Other",
 };
 
-function AccountForm({ onSaved, onClose }: { onSaved: () => void; onClose: () => void }) {
+function AccountForm({
+  edit,
+  onSaved,
+  onClose,
+}: {
+  edit?: AccountDto;
+  onSaved: () => void;
+  onClose: () => void;
+}) {
   const qc = useQueryClient();
-  const opening = useMoneyField({ label: "Opening balance (৳)", allowNegative: true, optional: true });
-  const [name, setName] = useState("");
-  const [type, setType] = useState<AccountType>("cash");
+  const opening = useMoneyField({
+    label: "Opening balance (৳)",
+    allowNegative: true,
+    optional: true,
+    initial: edit ? (edit.openingBalanceMinor / 100).toFixed(2) : "",
+  });
+  const [name, setName] = useState(edit?.name ?? "");
+  const [type, setType] = useState<AccountType>(edit?.type ?? "cash");
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [formError, setFormError] = useState<string | null>(null);
   const save = useMutation({
-    mutationFn: (openingBalanceMinor: number | undefined) =>
-      createAccount({ name, type, ...(openingBalanceMinor === undefined ? {} : { openingBalanceMinor }) }),
+    mutationFn: (openingBalanceMinor: number | undefined) => {
+      const opening = openingBalanceMinor === undefined ? {} : { openingBalanceMinor };
+      return edit
+        ? updateAccount(edit.id, { name: name.trim(), type, ...opening })
+        : createAccount({ name, type, ...opening });
+    },
     onSuccess: () => {
       void qc.invalidateQueries({ queryKey: ["finance"] });
       onSaved();
@@ -79,12 +96,16 @@ function AccountForm({ onSaved, onClose }: { onSaved: () => void; onClose: () =>
         )}
       </Field>
       {opening.field}
+      <p className="-mt-2 text-xs text-muted-foreground">
+        Money already in this account when you start tracking. Salary and other income go in Transactions as
+        Income, not here.
+      </p>
       <div className="flex justify-end gap-2">
         <Button variant="outline" onClick={onClose}>
           Cancel
         </Button>
         <Button type="submit" loading={save.isPending}>
-          Save account
+          {edit ? "Save changes" : "Save account"}
         </Button>
       </div>
     </form>
@@ -95,6 +116,7 @@ export function AccountsPage() {
   const qc = useQueryClient();
   const q = useAccounts(true);
   const [creating, setCreating] = useState(false);
+  const [editing, setEditing] = useState<AccountDto | null>(null);
   const refresh = () => void qc.invalidateQueries({ queryKey: ["finance"] });
   const fail = (e: unknown) => toast.error(e instanceof ApiError ? e.message : "Something went wrong");
   const archive = useMutation({
@@ -154,6 +176,7 @@ export function AccountsPage() {
           <RowMenu
             label={a.name}
             actions={[
+              { label: "Edit", icon: Pencil, onSelect: () => setEditing(a) },
               {
                 label: a.archived ? "Unarchive" : "Archive",
                 icon: a.archived ? ArchiveRestore : Archive,
@@ -194,6 +217,27 @@ export function AccountsPage() {
       <p className="text-xs text-muted-foreground">
         An account with history can't be deleted; archive it instead. Archived accounts take no new entries.
       </p>
+      <Dialog open={editing !== null} onOpenChange={(o) => !o && setEditing(null)}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>Edit account</DialogTitle>
+            <DialogDescription>
+              Changing the opening balance changes the current balance by the same amount.
+            </DialogDescription>
+          </DialogHeader>
+          {editing && (
+            <AccountForm
+              key={editing.id}
+              edit={editing}
+              onSaved={() => {
+                toast.success("Account updated");
+                setEditing(null);
+              }}
+              onClose={() => setEditing(null)}
+            />
+          )}
+        </DialogContent>
+      </Dialog>
       <Dialog open={creating} onOpenChange={setCreating}>
         <DialogContent className="sm:max-w-md">
           <DialogHeader>

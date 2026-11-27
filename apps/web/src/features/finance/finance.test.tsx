@@ -212,7 +212,7 @@ describe("TransactionsPage: add an expense", () => {
     const dialog = await screen.findByRole("dialog", { name: "Add transaction" });
     await userEvent.type(within(dialog).getByLabelText("Amount (৳)"), "1,250.50");
     await pick(dialog, "Account", "Cash");
-    await pick(dialog, "Category", "Food");
+    await userEvent.click(within(dialog).getByRole("button", { name: "Food" }));
     await userEvent.type(within(dialog).getByLabelText("Description"), "Lunch");
     await userEvent.click(within(dialog).getByRole("button", { name: "Save transaction" }));
     await waitFor(() => {
@@ -224,6 +224,34 @@ describe("TransactionsPage: add an expense", () => {
         amountMinor: 125050,
         description: "Lunch",
       });
+    });
+  });
+
+  it("Save & add another posts, clears amount and description, keeps account and category, and uses a new key", async () => {
+    const f = route({ ...base, "POST /finance/transactions": () => json({}, 201) });
+    wrap(<TransactionsPage />);
+    await userEvent.click(await screen.findByRole("button", { name: "Add transaction" }));
+    const dialog = await screen.findByRole("dialog", { name: "Add transaction" });
+    expect(within(dialog).getByLabelText("Amount (৳)")).toHaveFocus();
+    await userEvent.type(within(dialog).getByLabelText("Amount (৳)"), "80");
+    await pick(dialog, "Account", "Cash");
+    await userEvent.click(within(dialog).getByRole("button", { name: "Food" }));
+    await userEvent.type(within(dialog).getByLabelText("Description"), "Tea");
+    await userEvent.click(within(dialog).getByRole("button", { name: "Save & add another" }));
+    await waitFor(() => expect(within(dialog).getByLabelText("Amount (৳)")).toHaveValue(""));
+    expect(within(dialog).getByLabelText("Description")).toHaveValue("");
+    expect(within(dialog).getByRole("button", { name: "Food" })).toHaveAttribute("aria-pressed", "true");
+    await userEvent.type(within(dialog).getByLabelText("Amount (৳)"), "40");
+    await userEvent.click(within(dialog).getByRole("button", { name: "Save transaction" }));
+    await waitFor(() => expect(screen.queryByRole("dialog", { name: "Add transaction" })).toBeNull());
+    const posts = f.mock.calls.filter(([, i]) => i?.method === "POST");
+    expect(posts).toHaveLength(2);
+    const keyOf = (c: (typeof posts)[number]) => new Headers(c[1]!.headers).get("Idempotency-Key");
+    expect(keyOf(posts[0]!)).not.toBe(keyOf(posts[1]!));
+    expect(JSON.parse(String(posts[1]![1]!.body))).toMatchObject({
+      accountId: CASH.id,
+      categoryId: FOOD.id,
+      amountMinor: 4000,
     });
   });
 

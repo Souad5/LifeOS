@@ -17,6 +17,21 @@ const KIND_OPTIONS = [
   { value: "transfer", label: "Transfer between accounts" },
 ];
 const NONE = "none";
+const LAST_ACCOUNT = "skl.finance.lastAccount";
+const readLastAccount = () => {
+  try {
+    return localStorage.getItem(LAST_ACCOUNT) ?? "";
+  } catch {
+    return "";
+  }
+};
+const rememberAccount = (id: string) => {
+  try {
+    localStorage.setItem(LAST_ACCOUNT, id);
+  } catch {
+    /* private mode: just don't remember */
+  }
+};
 const toLocalInput = (iso: string) => {
   const d = new Date(iso);
   const p = (n: number) => String(n).padStart(2, "0");
@@ -28,19 +43,28 @@ export function TransactionForm({
   accounts,
   categories,
   onSaved,
+  onSavedAgain,
   onClose,
 }: {
   edit?: TransactionDto;
   accounts: AccountDto[];
   categories: FinanceCategoryDto[];
   onSaved: () => void;
+  /** New entries only: called after "Save & add another" so the page can confirm the save. */
+  onSavedAgain?: () => void;
   onClose: () => void;
 }) {
   const qc = useQueryClient();
-  const key = useRef(crypto.randomUUID()).current; // a retry after a failure can't record twice
-  const amount = useMoneyField({ initial: edit ? (edit.amountMinor / 100).toFixed(2) : "" });
+  const keyRef = useRef(crypto.randomUUID()); // a retry after a failure can't record twice; renewed after each success
+  const again = useRef(false);
+  const amount = useMoneyField({ initial: edit ? (edit.amountMinor / 100).toFixed(2) : "", autoFocus: true });
   const [kind, setKind] = useState<Kind>((edit?.type as Kind) ?? "expense");
-  const [accountId, setAccountId] = useState(edit?.accountId ?? "");
+  const [accountId, setAccountId] = useState(() => {
+    if (edit) return edit.accountId;
+    const last = readLastAccount();
+    if (accounts.some((a) => a.id === last)) return last;
+    return accounts.length === 1 ? accounts[0]!.id : "";
+  });
   const [toAccountId, setToAccountId] = useState("");
   const [categoryId, setCategoryId] = useState(edit?.categoryId ?? NONE);
   const [when, setWhen] = useState(edit ? toLocalInput(edit.occurredAt) : nowLocal());
@@ -55,7 +79,7 @@ export function TransactionForm({
       if (kind === "transfer") {
         return createTransfer(
           { fromAccountId: accountId, toAccountId, amountMinor, occurredAt, description: desc },
-          key,
+          keyRef.current,
         );
       }
       const body = {
@@ -65,10 +89,23 @@ export function TransactionForm({
         description: desc,
         categoryId: categoryId === NONE ? null : categoryId,
       };
-      return edit ? updateTransaction(edit.id, body) : createTransaction({ ...body, type: kind }, key);
+      return edit
+        ? updateTransaction(edit.id, body)
+        : createTransaction({ ...body, type: kind }, keyRef.current);
     },
     onSuccess: () => {
       void qc.invalidateQueries({ queryKey: ["finance"] });
+      if (!edit && kind !== "transfer") rememberAccount(accountId);
+      if (again.current && !edit) {
+        // Keep type, account and category (daily entries repeat); clear what changes every time.
+        keyRef.current = crypto.randomUUID();
+        amount.setText("");
+        setDescription("");
+        setWhen(nowLocal());
+        setErrors({});
+        onSavedAgain?.();
+        return;
+      }
       onSaved();
     },
     onError: (e) => {
@@ -77,8 +114,9 @@ export function TransactionForm({
     },
   });
 
-  const submit = (ev: React.FormEvent) => {
+  const submit = (ev: React.FormEvent, addAnother = false) => {
     ev.preventDefault();
+    again.current = addAnother;
     setFormError(null);
     const next: Record<string, string> = {};
     const minor = amount.parse();
@@ -155,12 +193,26 @@ export function TransactionForm({
               />
             )}
           </Field>
-          <Field label="Category" error={errors.categoryId}>
-            {(p) => (
-              <SelectField {...p} value={categoryId} onValueChange={setCategoryId} options={catOptions} />
-            )}
-          </Field>
         </div>
+      )}
+      {kind !== "transfer" && (
+        <Field label="Category" error={errors.categoryId}>
+          {() => (
+            <div role="group" aria-label="Category" className="flex flex-wrap gap-2">
+              {catOptions.map((o) => (
+                <button
+                  key={o.value}
+                  type="button"
+                  aria-pressed={categoryId === o.value}
+                  onClick={() => setCategoryId(o.value)}
+                  className="rounded-full border px-3 py-1.5 text-sm transition-colors hover:bg-accent aria-pressed:border-primary aria-pressed:bg-primary aria-pressed:text-primary-foreground"
+                >
+                  {o.value === NONE ? "None" : o.label}
+                </button>
+              ))}
+            </div>
+          )}
+        </Field>
       )}
       <div className="grid gap-4 sm:grid-cols-2">
         <Field label="Date and time" error={errors.occurredAt}>
@@ -179,10 +231,20 @@ export function TransactionForm({
           )}
         </Field>
       </div>
-      <div className="flex justify-end gap-2">
+      <div className="flex flex-wrap justify-end gap-2">
         <Button variant="outline" onClick={onClose}>
           Cancel
         </Button>
+        {!edit && kind !== "transfer" && (
+          <Button
+            type="button"
+            variant="secondary"
+            disabled={save.isPending}
+            onClick={(e) => submit(e, true)}
+          >
+            Save &amp; add another
+          </Button>
+        )}
         <Button type="submit" loading={save.isPending}>
           Save transaction
         </Button>

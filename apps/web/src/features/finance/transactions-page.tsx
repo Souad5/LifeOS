@@ -221,6 +221,7 @@ export function TransactionsPage() {
                 toast.success("Saved");
                 setForm(null);
               }}
+              onSavedAgain={() => toast.success("Saved. Add the next one")}
               onClose={() => setForm(null)}
             />
           )}

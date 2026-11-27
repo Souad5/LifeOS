@@ -16,7 +16,13 @@ export const useCategories = () =>
 
 /** A text amount in taka that converts to integer paisa only at the moment of saving. */
 export function useMoneyField(
-  opts: { label?: string; allowNegative?: boolean; optional?: boolean; initial?: string } = {},
+  opts: {
+    label?: string;
+    allowNegative?: boolean;
+    optional?: boolean;
+    initial?: string;
+    autoFocus?: boolean;
+  } = {},
 ) {
   const [text, setText] = useState(opts.initial ?? "");
   const [error, setError] = useState<string | undefined>();
@@ -36,6 +42,7 @@ export function useMoneyField(
         <Input
           {...p}
           inputMode="decimal"
+          autoFocus={opts.autoFocus}
           placeholder="e.g. 1,250.50"
           value={text}
           onChange={(e) => {

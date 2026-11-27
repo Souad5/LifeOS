@@ -3,13 +3,16 @@ import type {
   BudgetLineDto,
   CreateAccountInput,
   CreateDebtInput,
+  CreateRecurringInput,
   CreateTransactionInput,
   CreateTransferInput,
   DebtDto,
   FinanceCategoryDto,
   FinanceSummaryDto,
+  RecurringDto,
   SavingsGoalDto,
   TransactionDto,
+  UpdateRecurringInput,
 } from "@lifeos/shared";
 import { api } from "@/lib/api";
 
@@ -87,3 +90,18 @@ export const addContribution = (id: string, body: { amountMinor: number; contrib
   api(`/finance/savings/${id}/contributions`, { method: "POST", body });
 export const removeContribution = (id: string, contributionId: string) =>
   api(`/finance/savings/${id}/contributions/${contributionId}`, { method: "DELETE" });
+
+export const listRecurring = () => api<RecurringDto[]>("/finance/recurring");
+export const createRecurring = (body: CreateRecurringInput, key: string) =>
+  api<RecurringDto>("/finance/recurring", { method: "POST", body, headers: idem(key) });
+export const updateRecurring = (id: string, body: UpdateRecurringInput) =>
+  api<RecurringDto>(`/finance/recurring/${id}`, { method: "PATCH", body });
+export const deleteRecurring = (id: string) =>
+  api<{ id: string }>(`/finance/recurring/${id}`, { method: "DELETE" });
+export const postRecurring = (id: string, body: { dueDate: string; amountMinor?: number }) =>
+  api<{ transaction: TransactionDto; recurring: RecurringDto }>(`/finance/recurring/${id}/post`, {
+    method: "POST",
+    body,
+  });
+export const skipRecurring = (id: string, dueDate: string) =>
+  api<RecurringDto>(`/finance/recurring/${id}/skip`, { method: "POST", body: { dueDate } });

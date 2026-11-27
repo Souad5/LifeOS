@@ -47,7 +47,8 @@ export async function buildBackup(db: Db, userId: string, now = new Date()) {
     db.calendarEvent.findMany({ where, orderBy: { createdAt: "asc" } }),
     db.holiday.findMany({ where, orderBy: { date: "asc" } }),
   ]);
-  const { userId: _omit, ...prefs } = preferences ?? ({} as Record<string, unknown>);
+  const prefs: Record<string, unknown> = { ...preferences };
+  delete prefs.userId;
   return JSON.stringify(
     {
       app: "Sk-Life",
@@ -132,5 +133,5 @@ export async function transactionsCsv(db: Db, userId: string): Promise<string> {
       ].join(","),
     );
   }
-  return `﻿${lines.join("\r\n")}\r\n`; // BOM so Excel reads Bangla text correctly
+  return `\uFEFF${lines.join("\r\n")}\r\n`; // BOM so Excel reads Bangla text correctly
 }

@@ -11,6 +11,10 @@ import {
   updateSavingsGoalSchema,
   upsertBudgetSchema,
   createFinanceCategorySchema,
+  createRecurringSchema,
+  postRecurringSchema,
+  skipRecurringSchema,
+  updateRecurringSchema,
   createTransactionSchema,
   createTransferSchema,
   listTransactionsQuerySchema,
@@ -26,6 +30,14 @@ import { requireAuth } from "../../middleware/auth";
 import type { AppContext } from "../../middleware/context";
 import { removeBudget, setBudget } from "./budgets";
 import { financeSummary } from "./summary";
+import {
+  createRecurring,
+  listRecurring,
+  postRecurring,
+  skipRecurring,
+  softDeleteRecurring,
+  updateRecurring,
+} from "./recurring";
 import { addPayment, createDebt, listDebts, removePayment, softDeleteDebt, updateDebt } from "./debts";
 import {
   addContribution,
@@ -306,6 +318,49 @@ export function financeRoutes(ctx: AppContext) {
       await removeContribution(db, uid(req), idParam(req), idParam(req, "cid"));
       ok(res, { id: idParam(req, "cid") });
     }),
+  );
+
+  router.get(
+    "/recurring",
+    asyncHandler(async (req, res) => ok(res, await listRecurring(db, uid(req)))),
+  );
+  router.post(
+    "/recurring",
+    asyncHandler(async (req, res) => {
+      const input = parseWith(createRecurringSchema, req.body);
+      const r = await createOnce(db, req, "finance.recurring.create", input, (tx) =>
+        createRecurring(tx, uid(req), input),
+      );
+      ok(res, r.body, r.status);
+    }),
+  );
+  router.patch(
+    "/recurring/:id",
+    asyncHandler(async (req, res) =>
+      ok(res, await updateRecurring(db, uid(req), idParam(req), parseWith(updateRecurringSchema, req.body))),
+    ),
+  );
+  router.delete(
+    "/recurring/:id",
+    asyncHandler(async (req, res) => {
+      await softDeleteRecurring(db, uid(req), idParam(req));
+      ok(res, { id: idParam(req) });
+    }),
+  );
+  router.post(
+    "/recurring/:id/post",
+    asyncHandler(async (req, res) =>
+      ok(res, await postRecurring(db, uid(req), idParam(req), parseWith(postRecurringSchema, req.body))),
+    ),
+  );
+  router.post(
+    "/recurring/:id/skip",
+    asyncHandler(async (req, res) =>
+      ok(
+        res,
+        await skipRecurring(db, uid(req), idParam(req), parseWith(skipRecurringSchema, req.body).dueDate),
+      ),
+    ),
   );
 
   return router;

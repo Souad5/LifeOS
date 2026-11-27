@@ -5,7 +5,7 @@ generator client {
 }
 
 datasource db {
-  provider = "postgresql"
+  provider  = "postgresql"
   url       = env("DATABASE_URL")
   // Migrations need a direct (non-pooled) connection; locally it is the same database.
   directUrl = env("DIRECT_DATABASE_URL")
@@ -30,26 +30,27 @@ model User {
   createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz
   updatedAt    DateTime @updatedAt @map("updated_at") @db.Timestamptz
 
-  preferences     UserPreferences?
-  sessions        Session[]
-  idempotencyKeys IdempotencyKey[]
-  categories      Category[]
-  projects        Project[]
-  taskSeries      TaskSeries[]
-  tasks           Task[]
-  habits          Habit[]
-  habitLogs       HabitLog[]
-  goals           Goal[]
-  milestones      Milestone[]
-  accounts        Account[]
-  calendarEvents  CalendarEvent[]
-  holidays        Holiday[]
-  financeCategories FinanceCategory[]
-  transactions    Transaction[]
-  budgets         Budget[]
-  debts           Debt[]
-  debtPayments    DebtPayment[]
-  savingsGoals    SavingsGoal[]
+  preferences          UserPreferences?
+  sessions             Session[]
+  idempotencyKeys      IdempotencyKey[]
+  categories           Category[]
+  projects             Project[]
+  taskSeries           TaskSeries[]
+  tasks                Task[]
+  habits               Habit[]
+  habitLogs            HabitLog[]
+  goals                Goal[]
+  milestones           Milestone[]
+  accounts             Account[]
+  calendarEvents       CalendarEvent[]
+  holidays             Holiday[]
+  recurringTx          RecurringTransaction[]
+  financeCategories    FinanceCategory[]
+  transactions         Transaction[]
+  budgets              Budget[]
+  debts                Debt[]
+  debtPayments         DebtPayment[]
+  savingsGoals         SavingsGoal[]
   savingsContributions SavingsContribution[]
 
   @@map("users")
@@ -85,14 +86,14 @@ model Holiday {
 }
 
 model Session {
-  id         String   @id @default(uuid()) @db.Uuid
-  userId     String   @map("user_id") @db.Uuid
-  tokenHash  String   @unique @map("token_hash") // sha256 of the cookie token
-  csrfToken  String   @map("csrf_token")
-  userAgent  String?  @map("user_agent")
-  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz
-  lastSeenAt DateTime @default(now()) @map("last_seen_at") @db.Timestamptz
-  expiresAt  DateTime @map("expires_at") @db.Timestamptz
+  id         String    @id @default(uuid()) @db.Uuid
+  userId     String    @map("user_id") @db.Uuid
+  tokenHash  String    @unique @map("token_hash") // sha256 of the cookie token
+  csrfToken  String    @map("csrf_token")
+  userAgent  String?   @map("user_agent")
+  createdAt  DateTime  @default(now()) @map("created_at") @db.Timestamptz
+  lastSeenAt DateTime  @default(now()) @map("last_seen_at") @db.Timestamptz
+  expiresAt  DateTime  @map("expires_at") @db.Timestamptz
   revokedAt  DateTime? @map("revoked_at") @db.Timestamptz
 
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
@@ -462,6 +463,29 @@ model Transaction {
   @@index([accountId, deletedAt])
   @@index([transferGroupId])
   @@map("transactions")
+}
+
+/// A monthly bill or income (rent, salary). It never posts by itself: when due, you confirm it and a normal
+/// transaction is recorded, so nothing silently changes your balances.
+model RecurringTransaction {
+  id          String      @id @default(uuid()) @db.Uuid
+  userId      String      @map("user_id") @db.Uuid
+  type        FinanceKind
+  accountId   String      @map("account_id") @db.Uuid
+  categoryId  String?     @map("category_id") @db.Uuid
+  amountMinor BigInt      @map("amount_minor")
+  description String
+  dayOfMonth  Int         @map("day_of_month")
+  nextDue     DateTime    @map("next_due") @db.Date
+  active      Boolean     @default(true)
+  deletedAt   DateTime?   @map("deleted_at") @db.Timestamptz
+  createdAt   DateTime    @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt   DateTime    @updatedAt @map("updated_at") @db.Timestamptz
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, deletedAt, nextDue])
+  @@map("recurring_transactions")
 }
 
 model Budget {

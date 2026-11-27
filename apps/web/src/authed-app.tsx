@@ -20,6 +20,7 @@ const FinanceLayout = lazyNamed(() => import("@/features/finance/finance-layout"
 const OverviewPage = lazyNamed(() => import("@/features/finance/overview-page"), "OverviewPage");
 const TransactionsPage = lazyNamed(() => import("@/features/finance/transactions-page"), "TransactionsPage");
 const AccountsPage = lazyNamed(() => import("@/features/finance/accounts-page"), "AccountsPage");
+const RecurringPage = lazyNamed(() => import("@/features/finance/recurring-page"), "RecurringPage");
 const BudgetsPage = lazyNamed(() => import("@/features/finance/budgets-page"), "BudgetsPage");
 const DebtsPage = lazyNamed(() => import("@/features/finance/debts-page"), "DebtsPage");
 const SavingsPage = lazyNamed(() => import("@/features/finance/savings-page"), "SavingsPage");
@@ -54,6 +55,7 @@ export default function AuthedApp({ state }: { state: Extract<AuthSessionState, 
               <Route index element={<OverviewPage />} />
               <Route path="transactions" element={<TransactionsPage />} />
               <Route path="accounts" element={<AccountsPage />} />
+              <Route path="recurring" element={<RecurringPage />} />
               <Route path="budgets" element={<BudgetsPage />} />
               <Route path="debts" element={<DebtsPage />} />
               <Route path="savings" element={<SavingsPage />} />

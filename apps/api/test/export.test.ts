@@ -76,7 +76,10 @@ describe("transactions CSV", () => {
     expect(res.status).toBe(200);
     expect(res.headers["content-type"]).toMatch(/text\/csv/);
     expect(res.headers["content-disposition"]).toMatch(/attachment; filename="sk-life-transactions-/);
-    const lines = res.text.replace(/^﻿/, "").trim().split("\r\n");
+    const lines = res.text
+      .replace(/^\uFEFF/, "")
+      .trim()
+      .split("\r\n");
     expect(lines[0]).toBe("Date,Time,Type,Amount (BDT),Account,Category,Description");
     expect(lines[1]).toBe('2026-11-15,12:00,expense,1250.50,Cash,Food,"Lunch, ""special"""');
   });
@@ -103,6 +106,11 @@ describe("transactions CSV", () => {
     const tx = (await db.transaction.findFirstOrThrow()).id;
     await as(app, u).delete(`/api/v1/finance/transactions/${tx}`);
     const res = await as(app, u).get("/api/v1/export/transactions.csv");
-    expect(res.text.replace(/^﻿/, "").trim().split("\r\n")).toHaveLength(1);
+    expect(
+      res.text
+        .replace(/^\uFEFF/, "")
+        .trim()
+        .split("\r\n"),
+    ).toHaveLength(1);
   });
 });

@@ -18,7 +18,7 @@ export const buildApp = (opts?: Parameters<typeof createApp>[1]) =>
 
 export async function resetDb() {
   await db.$executeRawUnsafe(
-    'TRUNCATE TABLE "holidays","calendar_events","savings_contributions","savings_goals","debt_payments","debts","budgets","transactions","finance_categories","accounts","milestones","goals","habit_logs","habits","tasks","task_series","projects","categories","idempotency_keys","sessions","user_preferences","users" RESTART IDENTITY CASCADE',
+    'TRUNCATE TABLE "recurring_transactions","holidays","calendar_events","savings_contributions","savings_goals","debt_payments","debts","budgets","transactions","finance_categories","accounts","milestones","goals","habit_logs","habits","tasks","task_series","projects","categories","idempotency_keys","sessions","user_preferences","users" RESTART IDENTITY CASCADE',
   );
 }
 

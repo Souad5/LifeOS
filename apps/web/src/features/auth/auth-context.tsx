@@ -55,7 +55,11 @@ export function AuthProvider({
     mutationFn: () => api("/auth/logout", { method: "POST" }),
     onSettled: () => {
       setCsrfToken(null);
-      void qc.clear();
+      // Drop everything private, but keep the session query itself: the app is watching it, and deleting
+      // it (qc.clear()) would leave the signed-in screens showing with nothing telling them to leave.
+      qc.removeQueries({ predicate: (q) => q.queryKey[0] !== SESSION_KEY[0] });
+      const signedOut: AuthSessionState = { authenticated: false, setupRequired: false };
+      qc.setQueryData(SESSION_KEY, signedOut);
       void qc.invalidateQueries({ queryKey: SESSION_KEY });
     },
   });

@@ -18,9 +18,18 @@ Element.prototype.setPointerCapture ??= () => {};
 Element.prototype.releasePointerCapture ??= () => {};
 Element.prototype.scrollIntoView ??= () => {};
 
-// jsdom has no matchMedia; the sidebar's mobile detection uses it (desktop = no match).
+// jsdom has no matchMedia. This one understands min-width / max-width against window.innerWidth (jsdom: 1024),
+// so layout code that asks "is this a wide screen?" gets a realistic answer; other queries don't match.
+const widthMatches = (query: string) => {
+  const min = /\(min-width:\s*(\d+)px\)/.exec(query);
+  const max = /\(max-width:\s*(\d+)px\)/.exec(query);
+  if (!min && !max) return false;
+  return (!min || window.innerWidth >= Number(min[1])) && (!max || window.innerWidth <= Number(max[1]));
+};
 window.matchMedia ??= ((query: string) => ({
-  matches: false,
+  get matches() {
+    return widthMatches(query);
+  },
   media: query,
   onchange: null,
   addEventListener() {},

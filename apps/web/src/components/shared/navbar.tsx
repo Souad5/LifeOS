@@ -1,7 +1,24 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { ChevronRight, Moon, Plus, Sun } from "lucide-react";
+import {
+  CalendarPlus,
+  ChevronRight,
+  ListChecks,
+  Moon,
+  Plus,
+  Repeat,
+  Sun,
+  Target,
+  Wallet,
+} from "lucide-react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { Button } from "@/components/ui/button";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import { Separator } from "@/components/ui/separator";
 import { SidebarTrigger } from "@/components/ui/sidebar";
 import type { AuthSessionState } from "@lifeos/shared";
@@ -58,6 +75,37 @@ function ThemeToggle() {
   );
 }
 
+/** Where each quick-add choice goes. The page opens its own "new" form (see useOpenNew). */
+const QUICK_ADD = [
+  { to: "/tasks?new=1", label: "New task", icon: ListChecks },
+  { to: "/calendar?new=1", label: "New event", icon: CalendarPlus },
+  { to: "/habits?new=1", label: "New habit", icon: Repeat },
+  { to: "/finance/transactions?new=1", label: "Add transaction", icon: Wallet },
+  { to: "/goals?new=1", label: "New goal", icon: Target },
+];
+
+/** A quiet "+ New" menu: the top bar shouldn't shout, and it can create more than tasks. */
+function QuickAdd({ onPick }: { onPick: (to: string) => void }) {
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <Button variant="outline" aria-label="Quick add">
+          <Plus aria-hidden />
+          <span className="hidden sm:inline">New</span>
+        </Button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end" className="w-48">
+        <DropdownMenuLabel>Add something</DropdownMenuLabel>
+        {QUICK_ADD.map(({ to, label, icon: Icon }) => (
+          <DropdownMenuItem key={to} onSelect={() => onPick(to)}>
+            <Icon aria-hidden /> {label}
+          </DropdownMenuItem>
+        ))}
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
+}
+
 /** Top bar: sidebar toggle, page title and date, quick add, theme toggle. */
 export function Navbar() {
   const { pathname } = useLocation();
@@ -72,7 +120,7 @@ export function Navbar() {
   }).format(new Date());
   return (
     <header className="pt-safe sticky top-0 z-20 flex h-[calc(4rem+env(safe-area-inset-top))] items-center gap-2 border-b border-border bg-surface px-3 md:px-8">
-      <SidebarTrigger className="-ml-1" />
+      <SidebarTrigger className="-ml-1 size-11 md:size-9" />
       <Separator orientation="vertical" className="mr-1 h-5" />
       <nav aria-label="Breadcrumb" className="flex min-w-0 flex-1 items-center gap-1.5 text-sm">
         {crumb.group && (
@@ -86,10 +134,7 @@ export function Navbar() {
         </span>
       </nav>
       <p className="hidden shrink-0 pr-2 text-sm text-muted-foreground lg:block">{today}</p>
-      <Button size="sm" aria-label="New task" onClick={() => navigate("/tasks?new=1")}>
-        <Plus aria-hidden />
-        <span className="hidden sm:inline">New task</span>
-      </Button>
+      <QuickAdd onPick={(to) => navigate(to)} />
       <NotificationBell />
       <ThemeToggle />
     </header>

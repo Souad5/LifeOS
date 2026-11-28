@@ -47,6 +47,39 @@ describe("DataTable", () => {
     expect(screen.queryByText(/Page \d/)).not.toBeInTheDocument();
   });
 
+  describe("search", () => {
+    const data = [
+      { name: "Rent", n: 5000 },
+      { name: "Bike cost", n: 3300 },
+      { name: "Meal", n: 1160 },
+    ];
+
+    it("keeps only rows containing every search word, in any order and case, and says how many", () => {
+      const { rerender } = render(<DataTable data={data} columns={columns} label="Things" search="bike" />);
+      expect(names()).toEqual(["Bike cost3300"]);
+      expect(screen.getByText("1 of 3 shown")).toBeInTheDocument();
+      rerender(<DataTable data={data} columns={columns} label="Things" search="COST bike" />);
+      expect(names()).toEqual(["Bike cost3300"]);
+      rerender(<DataTable data={data} columns={columns} label="Things" search="1160" />);
+      expect(names()).toEqual(["Meal1160"]);
+      rerender(<DataTable data={data} columns={columns} label="Things" search="" />);
+      expect(names()).toHaveLength(3);
+      expect(screen.queryByText(/shown/)).not.toBeInTheDocument();
+    });
+
+    it("uses searchText when given, and says when nothing matches", () => {
+      const searchText = (r: Row) => `${r.name} ৳${r.n / 100}`;
+      const { rerender } = render(
+        <DataTable data={data} columns={columns} label="Things" searchText={searchText} search="৳33" />,
+      );
+      expect(names()).toEqual(["Bike cost3300"]);
+      rerender(
+        <DataTable data={data} columns={columns} label="Things" searchText={searchText} search="zzz" />,
+      );
+      expect(screen.getByText(/Nothing matches “zzz”/)).toBeInTheDocument();
+    });
+  });
+
   describe("column order", () => {
     beforeEach(() => window.localStorage.clear());
     const headers = () => screen.getAllByRole("columnheader").map((h) => h.textContent?.trim());

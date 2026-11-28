@@ -110,7 +110,7 @@ export function BudgetsPage() {
       {(q.isPending || cats.isPending) && <Skeleton className="h-24" />}
       {q.isError && <ErrorState error={q.error} onRetry={() => void q.refetch()} />}
       {cats.data && expense.length === 0 && (
-        <p className="rounded-xl bg-muted/50 px-4 py-6 text-center text-sm text-muted-foreground">
+        <p className="panel px-4 py-6 text-center text-sm text-muted-foreground">
           No expense categories yet. Add some under Transactions → Categories, then set budgets here.
         </p>
       )}
@@ -126,7 +126,7 @@ export function BudgetsPage() {
         </ul>
       )}
       {q.data && expense.length > 0 && (
-        <ul className="divide-y border-y">
+        <ul className="panel divide-y px-4">
           {expense.map((c) => {
             const line = q.data.find((l) => l.categoryId === c.id);
             return (

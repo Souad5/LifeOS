@@ -65,7 +65,7 @@ describe("HabitsPage", () => {
     expect(f).toHaveBeenCalledTimes(2);
   });
 
-  it("shows streak and 30-day adherence, and says 'No data yet' instead of 0% when nothing was eligible", async () => {
+  it("shows streak and 30-day adherence up front, hides a zero streak, and says 'No data yet' instead of 0%", async () => {
     vi.spyOn(globalThis, "fetch").mockResolvedValue(
       json([
         habit(),
@@ -87,15 +87,14 @@ describe("HabitsPage", () => {
     renderPage();
     const read = (await screen.findByText("Read")).closest("li")!;
     expect(within(read).getByText("3-day streak")).toBeInTheDocument();
-    await userEvent.click(within(read).getByRole("button", { name: "Show details for Read" }));
     expect(within(read).getByText("80%")).toBeInTheDocument();
     const fresh = screen.getByText("Fresh").closest("li")!;
-    await userEvent.click(within(fresh).getByRole("button", { name: "Show details for Fresh" }));
     expect(within(fresh).getByText("No data yet")).toBeInTheDocument();
     expect(within(fresh).queryByText("0%")).not.toBeInTheDocument();
+    expect(within(fresh).queryByText(/-day streak/)).not.toBeInTheDocument();
   });
 
-  it("marks a yes/no habit done for today with one click", async () => {
+  it("ticks a yes/no habit done for today with one tap on its checkbox", async () => {
     const f = vi
       .spyOn(globalThis, "fetch")
       .mockImplementation(async (_u, init) =>
@@ -104,7 +103,9 @@ describe("HabitsPage", () => {
           : json([habit()]),
       );
     renderPage();
-    await userEvent.click(await screen.findByRole("button", { name: "Mark Read done" }));
+    const box = await screen.findByRole("checkbox", { name: "Read" });
+    expect(box).not.toBeChecked();
+    await userEvent.click(box);
     await waitFor(() => {
       const put = f.mock.calls.find(([, i]) => i?.method === "PUT")!;
       expect(String(put[0])).toContain(`/habits/11111111-1111-4111-8111-111111111111/logs/${TODAY}`);
@@ -112,7 +113,7 @@ describe("HabitsPage", () => {
     });
   });
 
-  it("undoes a completed day by deleting that check-in", async () => {
+  it("shows a done habit ticked, and unticking deletes that check-in", async () => {
     const f = vi
       .spyOn(globalThis, "fetch")
       .mockImplementation(async (_u, init) =>
@@ -121,66 +122,220 @@ describe("HabitsPage", () => {
           : json([habit({ todayLog: { date: TODAY, status: "completed", value: null, note: null } })]),
       );
     renderPage();
-    await userEvent.click(await screen.findByRole("button", { name: "Undo Read" }));
+    const box = await screen.findByRole("checkbox", { name: "Read" });
+    expect(box).toBeChecked();
+    await userEvent.click(box);
     await waitFor(() => expect(f.mock.calls.some(([, i]) => i?.method === "DELETE")).toBe(true));
   });
 
-  it("counts a habit that repeats in a day: shows progress and adds one per tap", async () => {
-    const f = vi.spyOn(globalThis, "fetch").mockImplementation(async (_u, init) =>
-      init?.method === "PUT"
-        ? json({ date: TODAY, status: "incomplete", value: 3, note: null })
-        : json([
-            habit({
-              title: "Prayer",
-              trackingType: "quantity",
-              targetValue: 5,
-              unit: "prayers",
-              todayLog: { date: TODAY, status: "incomplete", value: 2, note: null },
-            }),
-          ]),
-    );
+  const prayer = (value: number | null) =>
+    habit({
+      title: "Prayer",
+      trackingType: "quantity",
+      targetValue: 5,
+      unit: "prayers",
+      todayLog: value === null ? null : { date: TODAY, status: "incomplete", value, note: null },
+    });
+
+  it("gives a small goal one checkbox per count, ticked up to today's count", async () => {
+    vi.spyOn(globalThis, "fetch").mockResolvedValue(json([prayer(2)]));
     renderPage();
-    expect(await screen.findByText(/2 \/ 5/)).toBeInTheDocument();
-    await userEvent.click(screen.getByRole("button", { name: "Add one to Prayer" }));
+    const boxes = await screen.findAllByRole("checkbox", { name: /Prayer: \d of 5/ });
+    expect(boxes).toHaveLength(5);
+    expect(boxes.map((b) => b.getAttribute("aria-checked"))).toEqual([
+      "true",
+      "true",
+      "false",
+      "false",
+      "false",
+    ]);
+    expect(screen.getByText("2 of 5 prayers today")).toBeInTheDocument();
+  });
+
+  it("ticking a later box counts up to it; the last ticked box takes one away; the only one removes the check-in", async () => {
+    const f = vi
+      .spyOn(globalThis, "fetch")
+      .mockImplementation(async (_u, init) =>
+        init?.method === "PUT"
+          ? json({ date: TODAY, status: "incomplete", value: 3, note: null })
+          : init?.method === "DELETE"
+            ? json({ date: TODAY })
+            : json([prayer(2)]),
+      );
+    renderPage();
+    await userEvent.click(await screen.findByRole("checkbox", { name: "Prayer: 3 of 5" }));
     await waitFor(() => {
       const put = f.mock.calls.find(([, i]) => i?.method === "PUT")!;
       expect(JSON.parse(String(put[1]!.body))).toEqual({ value: 3 });
     });
+    await userEvent.click(screen.getByRole("checkbox", { name: "Prayer: 2 of 5" })); // the last ticked one
+    await waitFor(() => {
+      const puts = f.mock.calls.filter(([, i]) => i?.method === "PUT");
+      expect(JSON.parse(String(puts[1]![1]!.body))).toEqual({ value: 1 });
+    });
   });
 
-  it("removing the last count deletes the check-in, and reaching the goal shows Done", async () => {
+  it("removes the check-in when the only ticked box is unticked", async () => {
+    const f = vi
+      .spyOn(globalThis, "fetch")
+      .mockImplementation(async (_u, init) =>
+        init?.method === "DELETE" ? json({ date: TODAY }) : json([prayer(1)]),
+      );
+    renderPage();
+    await userEvent.click(await screen.findByRole("checkbox", { name: "Prayer: 1 of 5" }));
+    await waitFor(() => expect(f.mock.calls.some(([, i]) => i?.method === "DELETE")).toBe(true));
+  });
+
+  it("treats a goal of 1 as a single checkbox", async () => {
+    const f = vi
+      .spyOn(globalThis, "fetch")
+      .mockImplementation(async (_u, init) =>
+        init?.method === "PUT"
+          ? json({ date: TODAY, status: "completed", value: 1, note: null })
+          : json([habit({ title: "Walk", trackingType: "quantity", targetValue: 1 })]),
+      );
+    renderPage();
+    await userEvent.click(await screen.findByRole("checkbox", { name: "Walk" }));
+    await waitFor(() => {
+      const put = f.mock.calls.find(([, i]) => i?.method === "PUT")!;
+      expect(JSON.parse(String(put[1]!.body))).toEqual({ value: 1 });
+    });
+  });
+
+  it("keeps a counter for big goals: shows progress, adds one per tap, and removing the last count deletes", async () => {
     const f = vi.spyOn(globalThis, "fetch").mockImplementation(async (_u, init) =>
-      init?.method === "DELETE"
-        ? json({ date: TODAY })
-        : json([
-            habit({
-              title: "Prayer",
-              trackingType: "quantity",
-              targetValue: 5,
-              unit: "prayers",
-              todayLog: { date: TODAY, status: "incomplete", value: 1, note: null },
-            }),
-            habit({
-              id: "22222222-2222-4222-8222-222222222222",
-              title: "Water",
-              trackingType: "quantity",
-              targetValue: 2,
-              todayLog: { date: TODAY, status: "completed", value: 2, note: null },
-            }),
-          ]),
+      init?.method === "PUT"
+        ? json({ date: TODAY, status: "incomplete", value: 3, note: null })
+        : init?.method === "DELETE"
+          ? json({ date: TODAY })
+          : json([
+              habit({
+                title: "Pages",
+                trackingType: "quantity",
+                targetValue: 30,
+                unit: "pages",
+                todayLog: { date: TODAY, status: "incomplete", value: 2, note: null },
+              }),
+              habit({
+                id: "22222222-2222-4222-8222-222222222222",
+                title: "Stretch",
+                trackingType: "quantity",
+                targetValue: 40,
+                todayLog: { date: TODAY, status: "incomplete", value: 1, note: null },
+              }),
+            ]),
     );
     renderPage();
-    expect(await screen.findByText(/2 \/ 2/)).toBeInTheDocument();
-    expect(screen.getByText("1 of 2 done today")).toBeInTheDocument();
-    await userEvent.click(screen.getByRole("button", { name: "Remove one from Prayer" }));
+    expect(await screen.findByText(/2 \/ 30/)).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Add one to Pages" }));
+    await waitFor(() => {
+      const put = f.mock.calls.find(([, i]) => i?.method === "PUT")!;
+      expect(JSON.parse(String(put[1]!.body))).toEqual({ value: 3 });
+    });
+    await userEvent.click(screen.getByRole("button", { name: "Remove one from Stretch" }));
     await waitFor(() => expect(f.mock.calls.some(([, i]) => i?.method === "DELETE")).toBe(true));
+  });
+
+  it("counts a habit as done for the day only when it reaches its goal", async () => {
+    vi.spyOn(globalThis, "fetch").mockResolvedValue(
+      json([
+        prayer(1),
+        habit({
+          id: "22222222-2222-4222-8222-222222222222",
+          title: "Water",
+          trackingType: "quantity",
+          targetValue: 2,
+          todayLog: { date: TODAY, status: "completed", value: 2, note: null },
+        }),
+      ]),
+    );
+    renderPage();
+    expect(await screen.findByText("1 of 2 done today")).toBeInTheDocument();
   });
 
   it("does not offer a check-in on an unscheduled day, and says so", async () => {
     vi.spyOn(globalThis, "fetch").mockResolvedValue(json([habit({ todayScheduled: false })]));
     renderPage();
     expect(await screen.findByText("Not scheduled today")).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "Mark Read done" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("checkbox", { name: "Read" })).not.toBeInTheDocument();
+  });
+
+  describe("week strip", () => {
+    const withWeek = (status: "completed" | null, over: Partial<HabitDto> = {}) =>
+      habit({
+        recent: Array.from({ length: 7 }, (_, i) => ({
+          date: `2026-11-${21 + i}`,
+          scheduled: true,
+          status: i === 5 ? status : null, // 26 Nov
+        })),
+        ...over,
+      });
+
+    it("shows all seven days with weekday letters, today last", async () => {
+      vi.spyOn(globalThis, "fetch").mockResolvedValue(json([withWeek(null)]));
+      renderPage();
+      const strip = await screen.findByRole("list", { name: "Read: last 7 days" });
+      expect(within(strip).getAllByRole("listitem")).toHaveLength(7);
+      expect(strip).toHaveTextContent("2026-11-27: to do");
+    });
+
+    it("lets you mark a missed past day done by tapping it", async () => {
+      const f = vi
+        .spyOn(globalThis, "fetch")
+        .mockImplementation(async (_u, init) =>
+          init?.method === "PUT"
+            ? json({ date: "2026-11-26", status: "completed", value: null, note: null })
+            : json([withWeek(null)]),
+        );
+      renderPage();
+      await userEvent.click(await screen.findByRole("button", { name: /Mark done: Read on 2026-11-26/ }));
+      await waitFor(() => {
+        const put = f.mock.calls.find(([, i]) => i?.method === "PUT")!;
+        expect(String(put[0])).toContain("/logs/2026-11-26");
+        expect(JSON.parse(String(put[1]!.body))).toEqual({ status: "completed" });
+      });
+    });
+
+    it("lets you undo a done past day, and never makes today a second control", async () => {
+      const f = vi
+        .spyOn(globalThis, "fetch")
+        .mockImplementation(async (_u, init) =>
+          init?.method === "DELETE" ? json({ date: "2026-11-26" }) : json([withWeek("completed")]),
+        );
+      renderPage();
+      await userEvent.click(await screen.findByRole("button", { name: /Undo: Read on 2026-11-26/ }));
+      await waitFor(() => {
+        const del = f.mock.calls.find(([, i]) => i?.method === "DELETE")!;
+        expect(String(del[0])).toContain("/logs/2026-11-26");
+      });
+      expect(screen.queryByRole("button", { name: /Read on 2026-11-27/ })).not.toBeInTheDocument();
+    });
+
+    it("leaves past days of a minutes habit read-only, since a tap can't know the minutes", async () => {
+      vi.spyOn(globalThis, "fetch").mockResolvedValue(
+        json([withWeek(null, { title: "Run", trackingType: "duration", targetValue: 20 })]),
+      );
+      renderPage();
+      await screen.findByRole("list", { name: "Run: last 7 days" });
+      expect(screen.queryByRole("button", { name: /Run on 2026-11-2/ })).not.toBeInTheDocument();
+    });
+  });
+
+  it("sums the week across habits in the summary", async () => {
+    vi.spyOn(globalThis, "fetch").mockResolvedValue(
+      json([
+        habit({
+          recent: Array.from({ length: 7 }, (_, i) => ({
+            date: `2026-11-${21 + i}`,
+            scheduled: true,
+            status: i < 3 ? ("completed" as const) : null,
+          })),
+        }),
+      ]),
+    );
+    renderPage();
+    // 3 done of 6 past days; today (not done yet) isn't counted against you.
+    expect(await screen.findByText("This week: 3 of 6 check-ins (50%)")).toBeInTheDocument();
   });
 
   it("validates the new habit form and posts a valid one", async () => {

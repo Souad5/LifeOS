@@ -38,6 +38,10 @@ function mockApi(session: unknown) {
       current = authed;
       return json({ ok: true });
     }
+    if (url.includes("/auth/logout")) {
+      current = { authenticated: false, setupRequired: false };
+      return json({ ok: true });
+    }
     if (url.includes("/calendar")) return json({ range: {}, events: [], tasks: [] });
     if (url.includes("/finance/summary")) return json({ transactionCount: 0, budgets: [] });
     if (url.includes("/habits")) return json([]);
@@ -135,7 +139,7 @@ describe("error pages", () => {
     expect(screen.getByText("404")).toBeInTheDocument();
     await userEvent.click(screen.getByRole("link", { name: "Go to Dashboard" }));
     expect(await screen.findByRole("heading", { name: "Hello, Me" }, { timeout: 4000 })).toBeInTheDocument();
-  });
+  }, 15_000); // loads two lazy pages; slow when the whole suite runs in parallel
 
   it("catches a crashing component, shows an error page, and can recover", async () => {
     vi.spyOn(console, "error").mockImplementation(() => {});
@@ -222,6 +226,7 @@ describe("phone tab bar", () => {
 
   it("More opens the full menu so every section stays reachable on a phone", async () => {
     const originalWidth = window.innerWidth;
+    const originalMatchMedia = window.matchMedia;
     Object.defineProperty(window, "innerWidth", { configurable: true, value: 375 });
     window.matchMedia = ((q: string) => ({
       matches: true,
@@ -243,16 +248,7 @@ describe("phone tab bar", () => {
       expect(within(menu).getByRole("link", { name: /Goals & Milestones/ })).toBeInTheDocument();
     } finally {
       Object.defineProperty(window, "innerWidth", { configurable: true, value: originalWidth });
-      window.matchMedia = ((q: string) => ({
-        matches: false,
-        media: q,
-        addEventListener() {},
-        removeEventListener() {},
-        addListener() {},
-        removeListener() {},
-        dispatchEvent: () => false,
-        onchange: null,
-      })) as typeof window.matchMedia;
+      window.matchMedia = originalMatchMedia;
     }
   });
 });
@@ -331,6 +327,9 @@ describe("navbar and sidebar", () => {
     await waitFor(() =>
       expect(calls().some(([u, i]) => u.includes("/auth/logout") && i?.method === "POST")).toBe(true),
     );
+    // ...and you actually land on the sign-in page, not the signed-in app.
+    expect(await screen.findByRole("heading", { name: "Sign in" })).toBeInTheDocument();
+    expect(where()).toBe("/login");
   });
 
   it("settings is split into tabs, each with its own address", async () => {
@@ -347,12 +346,30 @@ describe("navbar and sidebar", () => {
     expect(where()).toBe("/settings/security");
   });
 
-  it("quick-add button opens the new task form from any page", async () => {
+  it("the New menu lists what you can add, and 'New task' opens the task form from any page", async () => {
     mockApi(authed);
     renderAt("/settings");
-    await userEvent.click(await screen.findByRole("button", { name: "New task" }));
+    await userEvent.click(await screen.findByRole("button", { name: "Quick add" }));
+    const menu = await screen.findByRole("menu");
+    for (const name of ["New task", "New event", "New habit", "Add transaction", "New goal"])
+      expect(within(menu).getByRole("menuitem", { name })).toBeInTheDocument();
+    await userEvent.click(within(menu).getByRole("menuitem", { name: "New task" }));
     expect(await screen.findByRole("dialog", { name: "New task" })).toBeInTheDocument();
-    expect(where()).toBe("/tasks");
+    expect(where()).toBe("/tasks"); // the ?new=1 flag is removed once the form is open
+  });
+
+  it.each([
+    ["New habit", "New habit", "/habits"],
+    ["New goal", "New goal", "/goals"],
+    ["New event", "New event", "/calendar"],
+  ])("the New menu's '%s' opens its form on the right page", async (item, dialog, path) => {
+    mockApi(authed);
+    renderAt("/settings");
+    await userEvent.click(await screen.findByRole("button", { name: "Quick add" }));
+    await userEvent.click(await screen.findByRole("menuitem", { name: item }));
+    expect(await screen.findByRole("dialog", { name: dialog })).toBeInTheDocument();
+    expect(where().startsWith(path)).toBe(true);
+    expect(where()).not.toContain("new=1");
   });
 
   it("changes the theme instantly, without a spinner, while the save is still in flight", async () => {

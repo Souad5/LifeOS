@@ -72,11 +72,11 @@ export function TaskScheduleForm({
       <Field label="Due" error={errors.dueAt}>
         {(p) => <Input {...p} type="datetime-local" value={due} onChange={(e) => setDue(e.target.value)} />}
       </Field>
-      <div className="flex justify-end gap-2">
+      <div className="flex flex-wrap items-center justify-end gap-2">
         <Button variant="outline" onClick={onClose}>
           Cancel
         </Button>
-        <Button type="submit" loading={save.isPending}>
+        <Button variant="raised" type="submit" loading={save.isPending}>
           Save schedule
         </Button>
       </div>

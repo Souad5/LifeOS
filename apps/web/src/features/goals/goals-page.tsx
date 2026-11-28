@@ -1,10 +1,11 @@
 import type { GoalDto } from "@lifeos/shared";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { CalendarClock, Plus, Settings2, Trash2 } from "lucide-react";
-import { useState } from "react";
+import { useCallback, useState } from "react";
 import { toast } from "sonner";
 import { EmptyState, ErrorState, PageHeader } from "@/components/shared/page";
 import { Button } from "@/components/ui/button";
+import { useOpenNew } from "@/hooks/use-open-new";
 import { RowMenu } from "@/components/shared/row-menu";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Progress } from "@/components/ui/progress";
@@ -34,6 +35,7 @@ export function GoalsPage() {
   const qc = useQueryClient();
   const [status, setStatus] = useState("all");
   const [creating, setCreating] = useState(false);
+  useOpenNew(useCallback(() => setCreating(true), []));
   const [managingId, setManagingId] = useState<string | null>(null);
   const [deleting, setDeleting] = useState<GoalDto | null>(null);
 
@@ -59,7 +61,7 @@ export function GoalsPage() {
         title="Goals & Milestones"
         description="A goal is only completed when you say so."
         actions={
-          <Button onClick={() => setCreating(true)}>
+          <Button variant="raised" onClick={() => setCreating(true)}>
             <Plus aria-hidden /> New goal
           </Button>
         }
@@ -87,7 +89,7 @@ export function GoalsPage() {
         />
       )}
       {q.data && q.data.items.length > 0 && (
-        <ul className="divide-y border-y">
+        <ul className="panel divide-y px-4">
           {q.data.items.map((g) => {
             const pastDue =
               g.targetDate &&

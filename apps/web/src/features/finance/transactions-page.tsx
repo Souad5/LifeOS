@@ -1,14 +1,16 @@
 import { formatMoney, type TransactionDto } from "@lifeos/shared";
 import { useInfiniteQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { Pencil, Plus, Tags, Trash2 } from "lucide-react";
-import { useState } from "react";
+import { useCallback, useState } from "react";
 import { toast } from "sonner";
 import { EmptyState, ErrorState } from "@/components/shared/page";
 import { Button } from "@/components/ui/button";
+import { useOpenNew } from "@/hooks/use-open-new";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { SelectField } from "@/components/ui/select-field";
 import { Skeleton } from "@/components/ui/skeleton";
 import { DataTable } from "@/components/shared/data-table";
+import { TableToolbar } from "@/components/shared/table-toolbar";
 import type { ColumnDef } from "@tanstack/react-table";
 import { RowMenu, type RowAction } from "@/components/shared/row-menu";
 import { ConfirmDialog } from "@/features/planning/confirm-dialog";
@@ -18,6 +20,7 @@ import { startOfDay, todayIn } from "@/lib/tz";
 import { CategoriesManager } from "./categories-dialog";
 import { deleteTransaction, deleteTransfer, listTransactions } from "./finance-api";
 import { useAccounts, useCategories } from "./shared";
+import { dateWords, moneyWords } from "./search";
 import { TransactionForm } from "./transaction-form";
 
 const OUT = new Set(["expense", "transfer_out", "debt_payment_out"]);
@@ -74,7 +77,14 @@ export function TransactionsPage() {
   const preferences = useAuthOptional()?.preferences;
   const tz = preferences?.timezone ?? "Asia/Dhaka";
   const [month, setMonth] = useState("all");
+  const [search, setSearch] = useState("");
+  const activeFilters = [accountId, type, month].filter((v) => v !== "all").length;
   const [form, setForm] = useState<"new" | TransactionDto | null>(null);
+  // From the navbar's quick-add menu; waits for accounts, since a transaction needs one.
+  useOpenNew(
+    useCallback(() => setForm("new"), []),
+    (accounts.data?.length ?? 0) > 0,
+  );
   const [cats, setCats] = useState(false);
   const [deleting, setDeleting] = useState<TransactionDto | null>(null);
 
@@ -208,39 +218,13 @@ export function TransactionsPage() {
 
   return (
     <div className="space-y-4">
-      <div className="flex flex-wrap items-center gap-2">
-        <div className="w-[calc(50%-0.25rem)] sm:w-44">
-          <SelectField
-            aria-label="Filter by account"
-            value={accountId}
-            onValueChange={setAccountId}
-            options={[
-              { value: "all", label: "All accounts" },
-              ...(accounts.data ?? []).map((a) => ({ value: a.id, label: a.name })),
-            ]}
-          />
-        </div>
-        <div className="w-[calc(50%-0.25rem)] sm:w-44">
-          <SelectField
-            aria-label="Filter by type"
-            value={type}
-            onValueChange={setType}
-            options={TYPE_FILTER}
-          />
-        </div>
-        <div className="w-full sm:w-44">
-          <SelectField
-            aria-label="Filter by month"
-            value={month}
-            onValueChange={setMonth}
-            options={[{ value: "all", label: "All time" }, ...monthOptions(tz)]}
-          />
-        </div>
-        <div className="ml-auto flex gap-2">
+      <div className="flex flex-wrap items-center justify-end gap-2">
+        <div className="flex flex-wrap justify-end gap-2">
           <Button variant="outline" onClick={() => setCats(true)}>
             <Tags aria-hidden /> Categories
           </Button>
           <Button
+            variant="raised"
             onClick={() => setForm("new")}
             disabled={!accounts.data || accounts.data.length === 0}
             title={accounts.data?.length === 0 ? "Add an account first" : undefined}
@@ -249,6 +233,51 @@ export function TransactionsPage() {
           </Button>
         </div>
       </div>
+      {(rows.length > 0 || activeFilters > 0 || search !== "") && (
+        <TableToolbar
+          search={search}
+          onSearch={setSearch}
+          label="Search description, category, account, amount or date"
+          placeholder="Search transactions"
+          activeFilters={activeFilters}
+          onClearFilters={() => {
+            setAccountId("all");
+            setType("all");
+            setMonth("all");
+          }}
+          filters={
+            <>
+              <div className="w-[calc(50%-0.25rem)] sm:w-36">
+                <SelectField
+                  aria-label="Filter by account"
+                  value={accountId}
+                  onValueChange={setAccountId}
+                  options={[
+                    { value: "all", label: "All accounts" },
+                    ...(accounts.data ?? []).map((a) => ({ value: a.id, label: a.name })),
+                  ]}
+                />
+              </div>
+              <div className="w-[calc(50%-0.25rem)] sm:w-36">
+                <SelectField
+                  aria-label="Filter by type"
+                  value={type}
+                  onValueChange={setType}
+                  options={TYPE_FILTER}
+                />
+              </div>
+              <div className="w-full sm:w-36">
+                <SelectField
+                  aria-label="Filter by month"
+                  value={month}
+                  onValueChange={setMonth}
+                  options={[{ value: "all", label: "All time" }, ...monthOptions(tz)]}
+                />
+              </div>
+            </>
+          }
+        />
+      )}
       {accounts.data?.length === 0 && (
         <p className="text-sm text-muted-foreground">
           Add an account on the Accounts tab before recording transactions.
@@ -264,12 +293,36 @@ export function TransactionsPage() {
       {q.isError && <ErrorState error={q.error} onRetry={() => void q.refetch()} />}
       {q.data && rows.length === 0 && (
         <EmptyState
-          title={month === "all" ? "No transactions yet" : "No transactions in this month"}
-          description="Record an expense, income or transfer with Add transaction."
+          title={
+            activeFilters === 0 && search === ""
+              ? "No transactions yet"
+              : "No transactions match these filters"
+          }
+          description={
+            activeFilters === 0 && search === ""
+              ? "Record an expense, income or transfer with Add transaction."
+              : "Try a different search, or clear the filters."
+          }
         />
       )}
       {q.data && rows.length > 0 && (
-        <DataTable data={rows} columns={columns} label="Transactions" getRowId={(t) => t.id} />
+        <DataTable
+          data={rows}
+          columns={columns}
+          label="Transactions"
+          getRowId={(t) => t.id}
+          search={search}
+          searchText={(t) =>
+            [
+              label(t),
+              catName(t.categoryId),
+              acctName(t.accountId),
+              t.type.replace("_", " "),
+              moneyWords(t.amountMinor),
+              dateWords(t.occurredAt),
+            ].join(" ")
+          }
+        />
       )}
       {q.hasNextPage && (
         <div className="flex justify-center">

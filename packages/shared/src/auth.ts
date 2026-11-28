@@ -2,7 +2,7 @@ import { z } from "zod";
 
 export const MIN_PASSWORD_LENGTH = 12;
 
-const email = z.string().trim().toLowerCase().email().max(254);
+const email = z.string().trim().toLowerCase().email("Enter a valid email address").max(254);
 const password = z
   .string()
   .min(MIN_PASSWORD_LENGTH, `Password must be at least ${MIN_PASSWORD_LENGTH} characters`)
@@ -11,18 +11,18 @@ const password = z
 export const setupSchema = z.object({
   email,
   password,
-  displayName: z.string().trim().min(1).max(80).optional(),
+  displayName: z.string().trim().min(1, "Enter a name, or leave it out").max(80).optional(),
 });
 export type SetupInput = z.infer<typeof setupSchema>;
 
 export const loginSchema = z.object({
   email,
-  password: z.string().min(1).max(200),
+  password: z.string().min(1, "Enter your password").max(200),
 });
 export type LoginInput = z.infer<typeof loginSchema>;
 
 export const changePasswordSchema = z.object({
-  currentPassword: z.string().min(1).max(200),
+  currentPassword: z.string().min(1, "Enter your current password").max(200),
   newPassword: password,
 });
 export type ChangePasswordInput = z.infer<typeof changePasswordSchema>;

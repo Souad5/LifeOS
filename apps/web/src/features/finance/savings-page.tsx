@@ -59,11 +59,11 @@ function GoalForm({ onSaved, onClose }: { onSaved: () => void; onClose: () => vo
       <Field label="Target date (optional)">
         {(p) => <Input {...p} type="date" value={date} onChange={(e) => setDate(e.target.value)} />}
       </Field>
-      <div className="flex justify-end gap-2">
+      <div className="flex flex-wrap items-center justify-end gap-2">
         <Button variant="outline" onClick={onClose}>
           Cancel
         </Button>
-        <Button type="submit" loading={save.isPending}>
+        <Button variant="raised" type="submit" loading={save.isPending}>
           Save goal
         </Button>
       </div>
@@ -109,11 +109,11 @@ function ContributionForm({
       <Field label="Date and time">
         {(p) => <Input {...p} type="datetime-local" value={when} onChange={(e) => setWhen(e.target.value)} />}
       </Field>
-      <div className="flex justify-end gap-2">
+      <div className="flex flex-wrap items-center justify-end gap-2">
         <Button variant="outline" onClick={onClose}>
           Cancel
         </Button>
-        <Button type="submit" loading={save.isPending}>
+        <Button variant="raised" type="submit" loading={save.isPending}>
           Save contribution
         </Button>
       </div>
@@ -142,7 +142,7 @@ export function SavingsPage() {
         <p className="text-sm text-muted-foreground">
           Saved is what you record as contributed. It is never worked out from income minus expenses.
         </p>
-        <Button onClick={() => setCreating(true)}>
+        <Button variant="raised" onClick={() => setCreating(true)}>
           <Plus aria-hidden /> New savings goal
         </Button>
       </div>
@@ -152,7 +152,7 @@ export function SavingsPage() {
         <EmptyState title="No savings goals" description="Set a target, then record each contribution." />
       )}
       {q.data && q.data.length > 0 && (
-        <ul className="divide-y border-y">
+        <ul className="panel divide-y px-4">
           {q.data.map((g) => (
             <li key={g.id} className="py-4">
               <div className="flex flex-wrap items-center justify-between gap-2">

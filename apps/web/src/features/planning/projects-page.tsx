@@ -64,7 +64,7 @@ export function ProjectsPage() {
                 />
               )}
             </Field>
-            <Button type="submit" loading={add.isPending}>
+            <Button variant="raised" type="submit" loading={add.isPending}>
               <Plus className="size-4" aria-hidden /> Add project
             </Button>
           </form>
@@ -76,7 +76,7 @@ export function ProjectsPage() {
         <EmptyState title="No projects yet" description="Create a project to group related tasks." />
       )}
       {q.data && q.data.items.length > 0 && (
-        <ul className="divide-y border-y">
+        <ul className="panel divide-y px-4">
           {q.data.items.map((p) => (
             <li key={p.id} className="flex items-center justify-between gap-3 py-3">
               <div>

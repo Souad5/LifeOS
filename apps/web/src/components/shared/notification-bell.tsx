@@ -14,7 +14,7 @@ const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one :
 
 /** Top-bar bell: a count of what needs attention, and where to deal with it. */
 export function NotificationBell() {
-  const { dueBills, overdueTasks, total } = useAttention();
+  const { dueBills, overdueDebts, overdueTasks, total } = useAttention();
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
@@ -41,6 +41,11 @@ export function NotificationBell() {
         {dueBills > 0 && (
           <DropdownMenuItem asChild>
             <Link to="/finance/recurring">{plural(dueBills, "bill is due", "bills are due")}</Link>
+          </DropdownMenuItem>
+        )}
+        {overdueDebts > 0 && (
+          <DropdownMenuItem asChild>
+            <Link to="/finance/debts">{plural(overdueDebts, "debt is overdue", "debts are overdue")}</Link>
           </DropdownMenuItem>
         )}
         {overdueTasks > 0 && (

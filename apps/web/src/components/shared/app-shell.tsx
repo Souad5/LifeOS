@@ -1,15 +1,34 @@
-import { Suspense } from "react";
+import { Suspense, useEffect } from "react";
 import { Outlet } from "react-router-dom";
 import { Skeleton } from "@/components/ui/skeleton";
-import { SidebarInset, SidebarProvider } from "@/components/ui/sidebar";
+import { SidebarInset, SidebarProvider, useSidebar } from "@/components/ui/sidebar";
 import { AppSidebar } from "./app-sidebar";
 import { BottomTabBar } from "./bottom-tab-bar";
 import { Navbar } from "./navbar";
 
+const WIDE = "(min-width: 1024px)";
+
+/**
+ * On tablets (768 to 1023px) the full sidebar would take a third of the screen, so it starts as the narrow icon
+ * rail and the page gets the room. It opens as the full sidebar again from 1024px, and the toggle still works.
+ */
+function FitSidebarToScreen() {
+  const { setOpen } = useSidebar();
+  useEffect(() => {
+    const mql = window.matchMedia?.(WIDE);
+    if (!mql) return;
+    const onChange = () => setOpen(mql.matches);
+    mql.addEventListener("change", onChange);
+    return () => mql.removeEventListener("change", onChange);
+  }, [setOpen]);
+  return null;
+}
+
 /** Signed-in layout: collapsible sidebar + top navbar + page content. */
 export function AppShell() {
   return (
-    <SidebarProvider>
+    <SidebarProvider defaultOpen={window.matchMedia?.(WIDE).matches ?? true}>
+      <FitSidebarToScreen />
       <AppSidebar />
       <SidebarInset className="min-w-0">
         <Navbar />

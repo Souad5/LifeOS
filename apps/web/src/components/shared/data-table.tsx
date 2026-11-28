@@ -18,6 +18,7 @@ import { CSS } from "@dnd-kit/utilities";
 import {
   flexRender,
   getCoreRowModel,
+  getFilteredRowModel,
   getPaginationRowModel,
   getSortedRowModel,
   useReactTable,
@@ -53,6 +54,13 @@ interface Props<T> {
   pageSize?: number;
   initialSort?: SortingState;
   getRowId?: (row: T) => string;
+  /**
+   * Everything a row can be found by, as plain text (names, formatted amounts, dates...).
+   * Defaults to the values of the sortable columns. Typing several words matches rows containing all of them.
+   */
+  searchText?: (row: T) => string;
+  /** The search words typed in the page's TableToolbar. Rows must contain all of them. */
+  search?: string;
 }
 
 const storeKey = (label: string) => `datatable-order:${label}`;
@@ -137,7 +145,16 @@ function SortableHead<T>({ header }: { header: Header<T, unknown> }) {
  * (or focus it and use the keyboard) to reorder columns, and the order is remembered on this device.
  * Columns choose their own responsive visibility through `meta.className`.
  */
-export function DataTable<T>({ data, columns, label, pageSize = 20, initialSort = [], getRowId }: Props<T>) {
+export function DataTable<T>({
+  data,
+  columns,
+  label,
+  pageSize = 20,
+  initialSort = [],
+  getRowId,
+  searchText,
+  search = "",
+}: Props<T>) {
   const ids = columns.map((c) => c.id!);
   const movable = columns.filter((c) => !c.meta?.fixed).map((c) => c.id!);
   const [sorting, setSorting] = useState<SortingState>(initialSort);
@@ -150,14 +167,29 @@ export function DataTable<T>({ data, columns, label, pageSize = 20, initialSort 
   const table = useReactTable({
     data,
     columns,
-    state: { sorting, columnOrder },
+    state: { sorting, columnOrder, globalFilter: search },
     onSortingChange: setSorting,
+    globalFilterFn: (row, _columnId, value: string) => {
+      const text = (
+        searchText
+          ? searchText(row.original)
+          : columns.map((c) => String(row.getValue(c.id!) ?? "")).join(" ")
+      ).toLowerCase();
+      return value
+        .toLowerCase()
+        .split(/\s+/)
+        .filter(Boolean)
+        .every((word) => text.includes(word));
+    },
     getRowId,
     getCoreRowModel: getCoreRowModel(),
+    getFilteredRowModel: getFilteredRowModel(),
     getSortedRowModel: getSortedRowModel(),
     getPaginationRowModel: getPaginationRowModel(),
     initialState: { pagination: { pageSize } },
   });
+  const matches = table.getFilteredRowModel().rows.length;
+  const searching = search.trim() !== "";
   const pages = table.getPageCount();
   const page = table.getState().pagination.pageIndex;
 
@@ -181,37 +213,54 @@ export function DataTable<T>({ data, columns, label, pageSize = 20, initialSort 
 
   return (
     <div className="space-y-3">
-      <div className="overflow-x-auto rounded-lg border">
-        <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={onDragEnd}>
-          <Table aria-label={label}>
-            <TableHeader>
-              {table.getHeaderGroups().map((hg) => (
-                <TableRow key={hg.id} className="bg-muted/50 hover:bg-muted/50">
-                  <SortableContext
-                    items={columnOrder.filter((id) => movable.includes(id))}
-                    strategy={horizontalListSortingStrategy}
-                  >
-                    {hg.headers.map((h) => (
-                      <SortableHead key={h.id} header={h} />
-                    ))}
-                  </SortableContext>
-                </TableRow>
-              ))}
-            </TableHeader>
-            <TableBody>
-              {table.getRowModel().rows.map((row) => (
-                <TableRow key={row.id}>
-                  {row.getVisibleCells().map((cell) => (
-                    <TableCell key={cell.id} className={cn("px-3", cell.column.columnDef.meta?.className)}>
-                      {flexRender(cell.column.columnDef.cell, cell.getContext())}
+      <div className="panel overflow-hidden">
+        <div className="overflow-x-auto">
+          <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={onDragEnd}>
+            <Table aria-label={label}>
+              <TableHeader>
+                {table.getHeaderGroups().map((hg) => (
+                  <TableRow key={hg.id} className="bg-muted/50 hover:bg-muted/50">
+                    <SortableContext
+                      items={columnOrder.filter((id) => movable.includes(id))}
+                      strategy={horizontalListSortingStrategy}
+                    >
+                      {hg.headers.map((h) => (
+                        <SortableHead key={h.id} header={h} />
+                      ))}
+                    </SortableContext>
+                  </TableRow>
+                ))}
+              </TableHeader>
+              <TableBody>
+                {searching && matches === 0 && (
+                  <TableRow className="hover:bg-transparent">
+                    <TableCell
+                      colSpan={columns.length}
+                      className="px-3 py-8 text-center text-muted-foreground"
+                    >
+                      Nothing matches “{search.trim()}”.
                     </TableCell>
-                  ))}
-                </TableRow>
-              ))}
-            </TableBody>
-          </Table>
-        </DndContext>
+                  </TableRow>
+                )}
+                {table.getRowModel().rows.map((row) => (
+                  <TableRow key={row.id}>
+                    {row.getVisibleCells().map((cell) => (
+                      <TableCell key={cell.id} className={cn("px-3", cell.column.columnDef.meta?.className)}>
+                        {flexRender(cell.column.columnDef.cell, cell.getContext())}
+                      </TableCell>
+                    ))}
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          </DndContext>
+        </div>
       </div>
+      {searching && matches > 0 && (
+        <p className="text-sm text-muted-foreground" aria-live="polite">
+          {matches} of {data.length} shown
+        </p>
+      )}
       {pages > 1 && (
         <div className="flex items-center justify-between gap-2 text-sm text-muted-foreground">
           <span aria-live="polite">

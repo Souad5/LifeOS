@@ -37,7 +37,7 @@ function Section({
   children: ReactNode;
 }) {
   return (
-    <section className="grid grid-cols-1 gap-x-10 gap-y-4 border-t py-8 first:border-t-0 first:pt-0 lg:grid-cols-[14rem_minmax(0,1fr)]">
+    <section className="panel grid grid-cols-1 gap-x-10 gap-y-4 p-5 sm:p-6 lg:grid-cols-[14rem_minmax(0,1fr)]">
       <div className="min-w-0">
         <h2 className="text-sm font-semibold">{title}</h2>
         {description && <p className="mt-1 text-xs text-muted-foreground">{description}</p>}
@@ -86,7 +86,7 @@ function ProfileForm() {
           saved={m.isSuccess && !form.formState.isDirty}
           error={m.error && !(m.error instanceof ApiError && m.error.fields) ? m.error : null}
         />
-        <Button type="submit" loading={m.isPending}>
+        <Button variant="raised" type="submit" loading={m.isPending}>
           Save profile
         </Button>
       </form>
@@ -249,7 +249,7 @@ function PreferencesForm({ prefs }: { prefs: Preferences }) {
             saved={m.isSuccess && !form.formState.isDirty}
             error={m.error && !(m.error instanceof ApiError && m.error.fields) ? m.error : null}
           />
-          <Button type="submit" loading={m.isPending}>
+          <Button variant="raised" type="submit" loading={m.isPending}>
             Save settings
           </Button>
         </div>
@@ -304,7 +304,7 @@ function PasswordForm() {
           saved={m.isSuccess}
           error={m.error && !(m.error instanceof ApiError && m.error.fields) ? m.error : null}
         />
-        <Button type="submit" loading={m.isPending}>
+        <Button variant="raised" type="submit" loading={m.isPending}>
           Change password
         </Button>
       </form>

@@ -15,6 +15,7 @@ import { ConfirmDialog } from "@/features/planning/confirm-dialog";
 import { useAuthOptional } from "@/features/auth/auth-context";
 import { ApiError } from "@/lib/api";
 import { todayIn } from "@/lib/tz";
+import { isDebtOverdue, prettyDate } from "./overdue";
 import {
   addDebtPayment,
   createDebt,
@@ -103,11 +104,11 @@ function DebtForm({ onSaved, onClose }: { onSaved: () => void; onClose: () => vo
           />
         )}
       </Field>
-      <div className="flex justify-end gap-2">
+      <div className="flex flex-wrap items-center justify-end gap-2">
         <Button variant="outline" onClick={onClose}>
           Cancel
         </Button>
-        <Button type="submit" loading={save.isPending}>
+        <Button variant="raised" type="submit" loading={save.isPending}>
           Save debt
         </Button>
       </div>
@@ -186,28 +187,17 @@ function PaymentForm({
       <Field label="Date and time">
         {(p) => <Input {...p} type="datetime-local" value={when} onChange={(e) => setWhen(e.target.value)} />}
       </Field>
-      <div className="flex justify-end gap-2">
+      <div className="flex flex-wrap items-center justify-end gap-2">
         <Button variant="outline" onClick={onClose}>
           Cancel
         </Button>
-        <Button type="submit" loading={save.isPending}>
+        <Button variant="raised" type="submit" loading={save.isPending}>
           Save payment
         </Button>
       </div>
     </form>
   );
 }
-
-/** "2026-11-16" as "16 Nov 2026" (a plain calendar date, so no time zone shifting). */
-const prettyDate = (iso: string) => {
-  const [y, m, d] = iso.split("-").map(Number) as [number, number, number];
-  return new Date(Date.UTC(y, m - 1, d)).toLocaleDateString("en-GB", {
-    day: "numeric",
-    month: "short",
-    year: "numeric",
-    timeZone: "UTC",
-  });
-};
 
 export function DebtsPage() {
   const qc = useQueryClient();
@@ -241,7 +231,7 @@ export function DebtsPage() {
   return (
     <div className="space-y-4">
       <div className="flex justify-end">
-        <Button onClick={() => setCreating(true)}>
+        <Button variant="raised" onClick={() => setCreating(true)}>
           <Plus aria-hidden /> New debt
         </Button>
       </div>
@@ -254,7 +244,7 @@ export function DebtsPage() {
         />
       )}
       {q.data && q.data.length > 0 && (
-        <ul className="divide-y border-y">
+        <ul className="panel divide-y px-4">
           {q.data.map((d) => (
             <li key={d.id} className="py-4">
               <div className="flex flex-wrap items-start justify-between gap-2">
@@ -268,13 +258,12 @@ export function DebtsPage() {
                     {d.dueDate && (
                       <span
                         className={
-                          d.status === "open" && d.dueDate < today
+                          isDebtOverdue(d, today)
                             ? "text-xs font-medium text-destructive"
                             : "text-xs text-muted-foreground"
                         }
                       >
-                        {d.status === "open" && d.dueDate < today ? "overdue since" : "due"}{" "}
-                        {prettyDate(d.dueDate)}
+                        {isDebtOverdue(d, today) ? "overdue since" : "due"} {prettyDate(d.dueDate)}
                       </span>
                     )}
                   </div>

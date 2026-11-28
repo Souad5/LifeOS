@@ -234,3 +234,33 @@ label[for] {
 .no-scrollbar::-webkit-scrollbar {
   display: none;
 }
+
+/* The framed form inputs show focus on their frame; the global ring on the bare input would double it. */
+[data-slot="framed-input"]:focus-visible,
+[data-slot="table-search"]:focus-visible {
+  outline: none;
+}
+
+/* A white section card on the cream page. Pair with padding (p-4 sm:p-5), or px-4 for lists. */
+@utility panel {
+  border-radius: var(--radius-panel, 0.75rem);
+  border: 1px solid var(--border);
+  background: var(--surface);
+}
+
+/* Responsive safety nets: nothing should ever push a page wider than the screen. */
+html,
+body {
+  max-width: 100%;
+  overflow-x: clip;
+}
+body {
+  /* Long unbroken words (names, notes, URLs) wrap instead of stretching the layout. */
+  overflow-wrap: break-word;
+}
+img,
+svg,
+video,
+canvas {
+  max-width: 100%;
+}

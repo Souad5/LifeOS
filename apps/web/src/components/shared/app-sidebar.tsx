@@ -101,7 +101,8 @@ function UserCard() {
 export function AppSidebar() {
   const { pathname } = useLocation();
   const { isMobile, setOpenMobile } = useSidebar();
-  const { dueBills } = useAttention();
+  const { dueBills, overdueDebts } = useAttention();
+  const financeBadge = dueBills + overdueDebts;
   return (
     <Sidebar collapsible="icon">
       <SidebarHeader>
@@ -140,10 +141,10 @@ export function AppSidebar() {
                               <span>{label}</span>
                             </NavLink>
                           </SidebarMenuButton>
-                          {to === "/finance" && dueBills > 0 && (
+                          {to === "/finance" && financeBadge > 0 && (
                             <SidebarMenuBadge>
-                              {dueBills}
-                              <span className="sr-only"> due</span>
+                              {financeBadge}
+                              <span className="sr-only"> need attention</span>
                             </SidebarMenuBadge>
                           )}
                           {soon && (

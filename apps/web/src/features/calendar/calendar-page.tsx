@@ -1,11 +1,12 @@
 import type { EventDto } from "@lifeos/shared";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ChevronLeft, ChevronRight, PartyPopper, Plus } from "lucide-react";
-import { useMemo, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { toast } from "sonner";
 import { ErrorState, PageHeader } from "@/components/shared/page";
 import { Button } from "@/components/ui/button";
+import { useOpenNew } from "@/hooks/use-open-new";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useAuthOptional } from "@/features/auth/auth-context";
@@ -70,6 +71,7 @@ export function CalendarPage() {
   const holidayNames = useMemo(() => new Map(q.data?.holidays.map((h) => [h.date, h.name]) ?? []), [q.data]);
   const [holidaysOpen, setHolidaysOpen] = useState(false);
   const [editing, setEditing] = useState<"new" | EventDto | null>(null);
+  useOpenNew(useCallback(() => setEditing("new"), []));
   const [deleting, setDeleting] = useState<EventDto | null>(null);
   const [rescheduling, setRescheduling] = useState<PlacedTask | null>(null);
   const del = useMutation({
@@ -120,7 +122,7 @@ export function CalendarPage() {
             <Button variant="outline" onClick={() => setHolidaysOpen(true)}>
               <PartyPopper aria-hidden /> Holidays
             </Button>
-            <Button onClick={() => setEditing("new")}>
+            <Button variant="raised" onClick={() => setEditing("new")}>
               <Plus aria-hidden /> New event
             </Button>
           </div>

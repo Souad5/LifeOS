@@ -166,11 +166,11 @@ export function HabitForm({ onSaved, onClose }: { onSaved: () => void; onClose: 
           )}
         </Field>
       )}
-      <div className="flex justify-end gap-2">
+      <div className="flex flex-wrap items-center justify-end gap-2">
         <Button variant="outline" onClick={onClose}>
           Cancel
         </Button>
-        <Button type="submit" loading={save.isPending}>
+        <Button variant="raised" type="submit" loading={save.isPending}>
           Save habit
         </Button>
       </div>

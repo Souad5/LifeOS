@@ -65,7 +65,7 @@ export function CategoriesManager() {
             />
           )}
         </Field>
-        <Button type="submit" loading={add.isPending}>
+        <Button variant="raised" type="submit" loading={add.isPending}>
           Add category
         </Button>
       </form>

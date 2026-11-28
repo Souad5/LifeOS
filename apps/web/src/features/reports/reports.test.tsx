@@ -45,7 +45,7 @@ describe("ReportsPage", () => {
     vi.spyOn(globalThis, "fetch").mockResolvedValue(json(report()));
     renderPage();
     const summary = await screen.findByRole("group", { name: "Summary" });
-    expect(within(summary).getByText("Income, Nov 26")).toBeInTheDocument();
+    expect(within(summary).getByText("Income, Nov 2026")).toBeInTheDocument();
     expect(within(summary).getAllByText("৳50,000.00").length).toBeGreaterThan(0);
     const money = screen.getByRole("region", { name: "Income and spending" });
     expect(within(money).getByRole("img", { name: /income, spending and net by month/ })).toBeInTheDocument();

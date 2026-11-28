@@ -2,10 +2,11 @@ import type { TaskDto, TaskScope } from "@lifeos/shared";
 import { PlanTabs } from "./plan-tabs";
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { AlertTriangle, Ban, Pencil, RotateCcw, Trash2 } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useCallback, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { EmptyState, ErrorState, PageHeader } from "@/components/shared/page";
 import { Button } from "@/components/ui/button";
+import { useOpenNew } from "@/hooks/use-open-new";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Label } from "@/components/ui/label";
 import { RowMenu } from "@/components/shared/row-menu";
@@ -24,7 +25,7 @@ const fmt = (iso: string) =>
 
 export function TasksPage() {
   const qc = useQueryClient();
-  const [params, setParams] = useSearchParams();
+  const [params] = useSearchParams();
   const [status, setStatus] = useState(params.get("filter") === "overdue" ? "overdue" : "all");
   const [allRepeats, setAllRepeats] = useState(false);
   const [editing, setEditing] = useState<TaskDto | "new" | null>(null);
@@ -45,13 +46,8 @@ export function TasksPage() {
     getNextPageParam: (last) => last.nextCursor ?? undefined,
   });
   const items = q.data?.pages.flatMap((p) => p.items) ?? [];
-  // The navbar's quick-add button links here with ?new=1; open the form once, then tidy the URL.
-  useEffect(() => {
-    if (params.get("new") === "1") {
-      setEditing("new");
-      setParams({}, { replace: true });
-    }
-  }, [params, setParams]);
+  // The navbar's quick-add menu links here with ?new=1.
+  useOpenNew(useCallback(() => setEditing("new"), []));
   // Goals are only fetched once the task form is open, to offer an optional goal link.
   const goalsQ = useQuery({
     queryKey: ["goals", "options"],
@@ -149,11 +145,15 @@ export function TasksPage() {
         <EmptyState
           title="No tasks yet"
           description="Add your first task to start planning your day."
-          action={<Button onClick={() => setEditing("new")}>New task</Button>}
+          action={
+            <Button variant="raised" onClick={() => setEditing("new")}>
+              New task
+            </Button>
+          }
         />
       )}
       {q.data && items.length > 0 && (
-        <ul className="divide-y border-y">
+        <ul className="panel divide-y px-4">
           {items.map((t) => (
             <li key={t.id} className="flex items-start gap-3 py-3">
               <Checkbox

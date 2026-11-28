@@ -33,7 +33,11 @@ export function ErrorPage({ onRetry }: { onRetry?: () => void }) {
         An unexpected error occurred. Your data is safe. Try again, or reload the page.
       </p>
       <div className="mt-2 flex flex-wrap justify-center gap-2">
-        {onRetry && <Button onClick={onRetry}>Try again</Button>}
+        {onRetry && (
+          <Button variant="raised" onClick={onRetry}>
+            Try again
+          </Button>
+        )}
         <Button variant="outline" onClick={() => window.location.reload()}>
           Reload page
         </Button>

@@ -109,7 +109,7 @@ export function DayAgenda({ items, date, ctx }: { items: DayItems; date: string;
     return (
       <div className="space-y-3">
         <DayOffBadge date={date} ctx={ctx} />
-        <p className="rounded-xl bg-muted/50 px-4 py-10 text-center text-sm text-muted-foreground">
+        <p className="panel px-4 py-10 text-center text-sm text-muted-foreground">
           Nothing scheduled for this day
         </p>
       </div>
@@ -242,7 +242,7 @@ export function MonthView({
   };
   return (
     <div className="overflow-x-auto">
-      <div className="min-w-[44rem] rounded-xl border bg-card">
+      <div className="min-w-[34rem] rounded-xl border bg-card">
         <div className="grid grid-cols-7 border-b text-center text-xs font-medium text-muted-foreground">
           {Array.from({ length: 7 }, (_, i) => (
             <div key={i} className="py-2">

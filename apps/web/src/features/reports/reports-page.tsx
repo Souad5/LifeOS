@@ -22,7 +22,10 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { api } from "@/lib/api";
 
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
-const monthLabel = (m: string) => `${MONTHS[Number(m.slice(5)) - 1]} ${m.slice(2, 4)}`;
+/** "Nov 2026" for text. */
+const monthLabel = (m: string) => `${MONTHS[Number(m.slice(5)) - 1]} ${m.slice(0, 4)}`;
+/** "Nov ’26" for the cramped chart axis (a bare "Nov 26" reads like a day). */
+const axisMonthLabel = (m: string) => `${MONTHS[Number(m.slice(5)) - 1]} ’${m.slice(2, 4)}`;
 const dayLabel = (d: string) => `${Number(d.slice(8))} ${MONTHS[Number(d.slice(5, 7)) - 1]}`;
 const pct = (n: number | null) => (n === null ? "No data yet" : `${Math.round(n * 100)}%`);
 const taka = (minor: number) => formatMoney(minor, { symbol: true });
@@ -43,7 +46,7 @@ const SLICES = ["var(--accent)", "#d98a2b", "#4f8fd1", "#b0629f", "#4aa88a", "#c
 
 function Section({ title, children, hint }: { title: string; hint?: string; children: ReactNode }) {
   return (
-    <section className="space-y-3 rounded-xl border p-4" aria-label={title}>
+    <section className="panel space-y-3 p-4" aria-label={title}>
       <div>
         <h2 className="text-sm font-semibold">{title}</h2>
         {hint && <p className="text-xs text-muted-foreground">{hint}</p>}
@@ -55,7 +58,7 @@ function Section({ title, children, hint }: { title: string; hint?: string; chil
 
 function Kpi({ label, value, tone }: { label: string; value: string; tone?: "bad" | "good" }) {
   return (
-    <div className="rounded-xl border p-3">
+    <div className="panel p-3">
       <p className="text-xs text-muted-foreground">{label}</p>
       <p
         className={`mt-0.5 text-lg font-semibold tabular-nums sm:text-xl ${
@@ -93,7 +96,7 @@ function MoneyByMonth({ r }: { r: ReportsDto }) {
     return (
       <p className="text-sm text-muted-foreground">No income or spending recorded in these months yet.</p>
     );
-  const rows = r.months.map((m) => ({ ...m, label: monthLabel(m.month) }));
+  const rows = r.months.map((m) => ({ ...m, label: axisMonthLabel(m.month) }));
   return (
     <>
       <div className="h-64 w-full" role="img" aria-label="Chart of income, spending and net by month">

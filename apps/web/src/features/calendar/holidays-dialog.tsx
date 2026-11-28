@@ -124,7 +124,7 @@ export function HolidaysDialog({
           </ul>
         )}
 
-        <Button variant="secondary" loading={defaults.isPending} onClick={() => defaults.mutate()}>
+        <Button variant="outline" loading={defaults.isPending} onClick={() => defaults.mutate()}>
           Add Bangladesh fixed-date holidays for {year}
         </Button>
 
@@ -147,7 +147,7 @@ export function HolidaysDialog({
               />
             )}
           </Field>
-          <Button type="submit" className="sm:mt-6" loading={add.isPending}>
+          <Button variant="raised" type="submit" className="sm:mt-6" loading={add.isPending}>
             Add holiday
           </Button>
         </form>

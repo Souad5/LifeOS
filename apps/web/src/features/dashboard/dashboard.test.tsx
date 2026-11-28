@@ -95,10 +95,12 @@ function mockApi(
   habits: HabitDto[],
   finance: FinanceSummaryDto = money(),
   events: EventDto[] = [],
+  debts: unknown[] = [],
 ) {
   vi.spyOn(globalThis, "fetch").mockImplementation(async (input) => {
     const url = String(input);
     if (url.includes("/finance/summary")) return json(finance);
+    if (url.includes("/finance/debts")) return json(debts);
     if (url.includes("/calendar")) return json(calendar(events));
     if (url.includes("/habits")) return json(habits);
     if (url.includes("overdue=true"))
@@ -209,5 +211,40 @@ describe("DashboardPage", () => {
     );
     renderPage();
     expect((await screen.findAllByRole("button", { name: "Try again" })).length).toBeGreaterThan(0);
+  });
+
+  it("lists overdue debts next to overdue tasks, but not future, settled or undated ones", async () => {
+    const debt = (over: object) => ({
+      id: crypto.randomUUID(),
+      direction: "owe",
+      counterparty: "Sumaya",
+      originalAmountMinor: 250000,
+      paidMinor: 0,
+      outstandingMinor: 250000,
+      dueDate: "2020-01-01",
+      status: "open",
+      note: null,
+      payments: [],
+      ...over,
+    });
+    mockApi(
+      [],
+      [],
+      money(),
+      [],
+      [
+        debt({}),
+        debt({ counterparty: "Later", dueDate: "2099-01-01" }),
+        debt({ counterparty: "Paid", status: "settled" }),
+        debt({ counterparty: "NoDate", dueDate: null }),
+      ],
+    );
+    renderPage();
+    const overdue = screen.getByRole("region", { name: "Overdue" });
+    expect(await within(overdue).findByText("You owe Sumaya")).toBeInTheDocument();
+    expect(within(overdue).getByText("৳2,500.00")).toBeInTheDocument();
+    expect(within(overdue).getByText(/Due 1 Jan 2020/)).toBeInTheDocument();
+    expect(within(overdue).queryByText(/Later|Paid|NoDate/)).not.toBeInTheDocument();
+    expect(within(overdue).getByRole("link", { name: /Sumaya/ })).toHaveAttribute("href", "/finance/debts");
   });
 });

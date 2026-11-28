@@ -9,9 +9,10 @@ import { useAuthOptional } from "@/features/auth/auth-context";
 import { getCalendar } from "@/features/calendar/calendar-api";
 import { time as fmtTime, shortDate } from "@/features/calendar/format";
 import { eventDates, addDays } from "@/lib/calendar";
-import { getSummary, listRecurring } from "@/features/finance/finance-api";
+import { getSummary, listDebts, listRecurring } from "@/features/finance/finance-api";
 import { listHabits } from "@/features/habits/habits-api";
 import { listTasks } from "@/features/planning/planning-api";
+import { isDebtOverdue, prettyDate } from "@/features/finance/overdue";
 import { todayIn, todayRange } from "@/lib/tz";
 
 const DEFAULT_TZ = "Asia/Dhaka";
@@ -36,14 +37,14 @@ function Widget({
   children: ReactNode;
 }) {
   return (
-    <section aria-label={title} className="py-5 first:pt-0 last:pb-0">
-      <div className="mb-2.5 flex items-baseline justify-between gap-3">
-        <h2 className="text-sm font-semibold">{title}</h2>
+    <section aria-label={title} className="panel p-4 sm:p-5">
+      <div className="mb-1 flex items-center justify-between gap-3">
+        <h2 className="text-base font-semibold">{title}</h2>
         <Link
           to={to}
-          className="inline-flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground"
+          className="-mr-2 inline-flex min-h-11 items-center gap-1 rounded-md px-2 text-sm text-muted-foreground hover:text-foreground md:min-h-8"
         >
-          {linkLabel} <ArrowRight className="size-3" aria-hidden />
+          {linkLabel} <ArrowRight className="size-3.5" aria-hidden />
         </Link>
       </div>
       {state.isPending && (
@@ -54,7 +55,7 @@ function Widget({
       )}
       {state.isError && <ErrorState error={state.error} onRetry={() => void state.refetch()} />}
       {!state.isPending && !state.isError && empty.when && (
-        <p className="text-sm text-muted-foreground">{empty.title}</p>
+        <p className="text-base text-muted-foreground">{empty.title}</p>
       )}
       {!state.isPending && !state.isError && !empty.when && children}
     </section>
@@ -74,6 +75,7 @@ export function DashboardPage() {
     queryKey: ["tasks", "dashboard-overdue"],
     queryFn: () => listTasks({ overdue: true, sort: "dueAt" }),
   });
+  const debtsQ = useQuery({ queryKey: ["finance", "debts"], queryFn: listDebts });
   const habitsQ = useQuery({ queryKey: ["habits"], queryFn: listHabits });
   const todayDate = todayIn(tz);
   const weekEnd = addDays(todayDate, 6);
@@ -93,6 +95,18 @@ export function DashboardPage() {
   const month = todayDate.slice(0, 7);
   const moneyQ = useQuery({ queryKey: ["finance", "summary", month], queryFn: () => getSummary(month) });
 
+  const overdueDebts = Array.isArray(debtsQ.data)
+    ? debtsQ.data.filter((d) => isDebtOverdue(d, todayDate))
+    : [];
+  const overdueTasks = overdueQ.data?.items ?? [];
+  // One state for the Overdue box: loading until both lists arrive, failed if either does.
+  const overdueState = {
+    isPending: overdueQ.isPending || debtsQ.isPending,
+    isError: overdueQ.isError || debtsQ.isError,
+    error: overdueQ.error ?? debtsQ.error,
+    refetch: () => Promise.all([overdueQ.refetch(), debtsQ.refetch()]),
+  };
+
   const today: TaskDto[] = (todayQ.data?.items ?? []).filter((t) => t.status !== "cancelled");
   const doneToday = today.filter((t) => t.status === "completed").length;
   const scheduled: HabitDto[] = (habitsQ.data ?? []).filter((h) => h.todayScheduled);
@@ -109,20 +123,20 @@ export function DashboardPage() {
   return (
     <>
       <PageHeader title={name ? `Hello, ${name}` : "Dashboard"} description={dateLabel} />
-      <div className="grid gap-x-12 gap-y-8 lg:grid-cols-[minmax(0,1fr)_20rem]">
-        <div className="divide-y">
+      <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_20rem]">
+        <div className="space-y-4">
           <Widget
             title="Overdue"
-            to="/tasks"
+            to="/tasks?filter=overdue"
             linkLabel="Review"
-            state={overdueQ}
-            empty={{ when: (overdueQ.data?.items.length ?? 0) === 0, title: "Nothing overdue" }}
+            state={overdueState}
+            empty={{ when: overdueTasks.length + overdueDebts.length === 0, title: "Nothing overdue" }}
           >
-            <ul className="space-y-2">
-              {overdueQ.data?.items.map((t) => (
-                <li key={t.id} className="flex items-center justify-between gap-2 text-sm">
+            <ul className="space-y-3">
+              {overdueTasks.map((t) => (
+                <li key={t.id} className="flex items-center justify-between gap-3">
                   <span className="font-medium">{t.title}</span>
-                  <span className="shrink-0 text-xs text-destructive">
+                  <span className="shrink-0 text-sm text-destructive">
                     Due{" "}
                     {new Intl.DateTimeFormat("en-US", {
                       month: "short",
@@ -130,6 +144,21 @@ export function DashboardPage() {
                       timeZone: tz,
                     }).format(new Date(t.dueAt!))}
                   </span>
+                </li>
+              ))}
+              {overdueDebts.map((d) => (
+                <li key={d.id}>
+                  <Link to="/finance/debts" className="flex items-center justify-between gap-3">
+                    <span className="min-w-0">
+                      <span className="font-medium">
+                        {d.direction === "owe" ? "You owe" : "Owes you"} {d.counterparty}
+                      </span>
+                      <span className="block text-sm text-muted-foreground">
+                        {formatMoney(d.outstandingMinor)}
+                      </span>
+                    </span>
+                    <span className="shrink-0 text-sm text-destructive">Due {prettyDate(d.dueDate!)}</span>
+                  </Link>
                 </li>
               ))}
             </ul>
@@ -141,12 +170,12 @@ export function DashboardPage() {
             state={todayQ}
             empty={{ when: today.length === 0, title: "Nothing due today" }}
           >
-            <p className="mb-3 text-sm text-muted-foreground">
+            <p className="mb-3 text-base text-muted-foreground">
               {doneToday} of {today.length} done
             </p>
-            <ul className="space-y-2">
+            <ul className="space-y-3">
               {today.map((t) => (
-                <li key={t.id} className="flex items-center justify-between gap-2 text-sm">
+                <li key={t.id} className="flex items-center justify-between gap-3 text-base">
                   <span
                     className={
                       t.status === "completed" ? "text-muted-foreground line-through" : "font-medium"
@@ -155,7 +184,7 @@ export function DashboardPage() {
                     {t.title}
                   </span>
                   {t.dueAt && (
-                    <span className="shrink-0 text-xs text-muted-foreground">{time(t.dueAt, tz)}</span>
+                    <span className="shrink-0 text-sm text-muted-foreground">{time(t.dueAt, tz)}</span>
                   )}
                 </li>
               ))}
@@ -168,12 +197,12 @@ export function DashboardPage() {
             state={habitsQ}
             empty={{ when: scheduled.length === 0, title: "No habits scheduled today" }}
           >
-            <p className="mb-3 text-sm text-muted-foreground">
+            <p className="mb-3 text-base text-muted-foreground">
               {habitsDone} of {scheduled.length} done
             </p>
-            <ul className="space-y-2">
+            <ul className="space-y-3">
               {scheduled.map((h) => (
-                <li key={h.id} className="flex items-center justify-between gap-2 text-sm">
+                <li key={h.id} className="flex items-center justify-between gap-3 text-base">
                   <span
                     className={
                       h.todayLog?.status === "completed"
@@ -184,7 +213,7 @@ export function DashboardPage() {
                     {h.title}
                   </span>
                   {h.stats.currentStreak > 0 && (
-                    <span className="shrink-0 text-xs text-muted-foreground">
+                    <span className="shrink-0 text-sm text-muted-foreground">
                       {h.stats.currentStreak}-day streak
                     </span>
                   )}
@@ -193,7 +222,7 @@ export function DashboardPage() {
             </ul>
           </Widget>
         </div>
-        <div className="divide-y lg:border-l lg:pl-10">
+        <div className="space-y-4">
           <Widget
             title="Upcoming events"
             to="/calendar"
@@ -201,16 +230,16 @@ export function DashboardPage() {
             state={eventsQ}
             empty={{ when: upcoming.length === 0, title: "No events in the next 7 days" }}
           >
-            <ul className="space-y-2">
+            <ul className="space-y-3">
               {upcoming.slice(0, 6).map(({ e, d }) => (
-                <li key={`${e.id}-${d}`} className="flex items-start justify-between gap-2 text-sm">
+                <li key={`${e.id}-${d}`} className="flex items-start justify-between gap-3 text-base">
                   <span className="min-w-0">
                     <span className="font-medium">{e.title}</span>
                     {e.location && (
-                      <span className="block truncate text-xs text-muted-foreground">{e.location}</span>
+                      <span className="block truncate text-sm text-muted-foreground">{e.location}</span>
                     )}
                   </span>
-                  <span className="shrink-0 text-right text-xs text-muted-foreground">
+                  <span className="shrink-0 text-right text-sm text-muted-foreground">
                     {shortDate(d)}
                     <br />
                     {e.allDay ? "All day" : fmtTime(e.startsAt!, tz, true)}
@@ -226,12 +255,12 @@ export function DashboardPage() {
             state={billsQ}
             empty={{ when: dueBills.length === 0, title: "Nothing due" }}
           >
-            <ul className="space-y-2">
+            <ul className="space-y-3">
               {dueBills.map((r) => (
-                <li key={r.id} className="flex items-center justify-between gap-2 text-sm">
+                <li key={r.id} className="flex items-center justify-between gap-3 text-base">
                   <span className="min-w-0 truncate font-medium">{r.description}</span>
                   <span
-                    className={`shrink-0 text-xs tabular-nums ${r.type === "income" ? "text-success" : "text-muted-foreground"}`}
+                    className={`shrink-0 text-sm tabular-nums ${r.type === "income" ? "text-success" : "text-muted-foreground"}`}
                   >
                     {r.type === "income" ? "+" : "-"}
                     {formatMoney(r.amountMinor)}
@@ -251,26 +280,26 @@ export function DashboardPage() {
             }}
           >
             {moneyQ.data && moneyQ.data.transactionCount > 0 && (
-              <dl className="grid gap-2 text-sm sm:grid-cols-3">
+              <dl className="grid gap-2 text-base sm:grid-cols-3">
                 {[
                   ["Income", moneyQ.data.incomeMinor],
                   ["Expenses", moneyQ.data.expensesMinor],
                   ["Net", moneyQ.data.netCashFlowMinor],
                 ].map(([label, v]) => (
                   <div key={label as string} className="flex items-baseline justify-between gap-3 sm:block">
-                    <dt className="text-xs text-muted-foreground">{label}</dt>
+                    <dt className="text-sm text-muted-foreground">{label}</dt>
                     <dd className="font-semibold">{formatMoney(v as number)}</dd>
                   </div>
                 ))}
               </dl>
             )}
             {moneyQ.data && moneyQ.data.budgets.some((b) => b.state === "over") && (
-              <p className="mt-3 text-sm font-medium text-destructive">
+              <p className="mt-3 text-base font-medium text-destructive">
                 {moneyQ.data.budgets.filter((b) => b.state === "over").length} budget over limit
               </p>
             )}
             {moneyQ.data && moneyQ.data.budgets.some((b) => b.state === "warning") && (
-              <p className="mt-1 text-sm font-medium text-warning">
+              <p className="mt-1 text-base font-medium text-warning">
                 {moneyQ.data.budgets.filter((b) => b.state === "warning").length} budget near limit
               </p>
             )}

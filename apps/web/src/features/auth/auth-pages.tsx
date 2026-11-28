@@ -2,23 +2,24 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { loginSchema, setupSchema, type LoginInput, type SetupInput } from "@lifeos/shared";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useState, type ReactNode } from "react";
+import { User } from "lucide-react";
 import { useForm } from "react-hook-form";
-import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Label } from "@/components/ui/label";
-import { Field, Input, PasswordInput } from "@/components/ui/field";
+import { Field } from "@/components/ui/field";
 import { Alert } from "@/components/ui/feedback";
 import { api, ApiError, applyFieldErrors } from "@/lib/api";
 import { getRememberedEmail, setRememberedEmail } from "@/lib/remembered-email";
 import { SESSION_KEY } from "./auth-context";
+import { FormCard, FormSubmit, FramedInput, FramedPasswordInput, MailIcon } from "./framed-form";
 
 function AuthLayout({ title, subtitle, children }: { title: string; subtitle: string; children: ReactNode }) {
   return (
-    <main className="mx-auto flex min-h-dvh w-full max-w-sm flex-col justify-center px-4 py-10">
+    <main className="mx-auto flex min-h-dvh w-full max-w-[450px] flex-col justify-center px-4 py-10">
       <p className="mb-6 text-lg font-semibold tracking-tight">Sk-Life</p>
       <h1 className="text-2xl font-semibold tracking-tight">{title}</h1>
       <p className="mb-6 mt-1 text-muted-foreground">{subtitle}</p>
-      {children}
+      <FormCard>{children}</FormCard>
     </main>
   );
 }
@@ -50,16 +51,17 @@ export function LoginPage() {
     <AuthLayout title="Sign in" subtitle="Welcome back.">
       <form
         noValidate
-        className="space-y-4"
+        className="flex flex-col gap-2.5"
         onSubmit={form.handleSubmit((v) => {
           setFormError(null);
           m.mutate(v);
         })}
       >
         {formError && <Alert tone="error">{formError}</Alert>}
-        <Field label="Email" error={errors.email?.message}>
+        <Field label="Email" labelClassName="font-semibold" error={errors.email?.message}>
           {(p) => (
-            <Input
+            <FramedInput
+              icon={<MailIcon />}
               type="email"
               autoComplete="username"
               autoFocus={remembered === ""}
@@ -69,9 +71,9 @@ export function LoginPage() {
             />
           )}
         </Field>
-        <Field label="Password" error={errors.password?.message}>
+        <Field label="Password" labelClassName="font-semibold" error={errors.password?.message}>
           {(p) => (
-            <PasswordInput
+            <FramedPasswordInput
               autoComplete="current-password"
               placeholder="Enter your password"
               {...p}
@@ -79,15 +81,13 @@ export function LoginPage() {
             />
           )}
         </Field>
-        <div className="flex min-h-11 items-center gap-2 md:min-h-0">
+        <div className="mt-1 flex min-h-11 items-center gap-2.5 md:min-h-0">
           <Checkbox id="remember-email" checked={remember} onCheckedChange={(c) => setRemember(c === true)} />
-          <Label htmlFor="remember-email" className="font-normal">
+          <Label htmlFor="remember-email" className="text-sm font-normal">
             Remember my email
           </Label>
         </div>
-        <Button type="submit" className="w-full" loading={m.isPending}>
-          Sign in
-        </Button>
+        <FormSubmit loading={m.isPending}>Sign in</FormSubmit>
       </form>
     </AuthLayout>
   );
@@ -118,21 +118,28 @@ export function SetupPage() {
     >
       <form
         noValidate
-        className="space-y-4"
+        className="flex flex-col gap-2.5"
         onSubmit={form.handleSubmit((v) => {
           setFormError(null);
           m.mutate(v);
         })}
       >
         {formError && <Alert tone="error">{formError}</Alert>}
-        <Field label="Name (optional)" error={errors.displayName?.message}>
+        <Field label="Name (optional)" labelClassName="font-semibold" error={errors.displayName?.message}>
           {(p) => (
-            <Input autoComplete="name" placeholder="Your name" {...p} {...form.register("displayName")} />
+            <FramedInput
+              icon={<User className="size-5" aria-hidden />}
+              autoComplete="name"
+              placeholder="Your name"
+              {...p}
+              {...form.register("displayName")}
+            />
           )}
         </Field>
-        <Field label="Email" error={errors.email?.message}>
+        <Field label="Email" labelClassName="font-semibold" error={errors.email?.message}>
           {(p) => (
-            <Input
+            <FramedInput
+              icon={<MailIcon />}
               type="email"
               autoComplete="username"
               placeholder="you@example.com"
@@ -141,9 +148,14 @@ export function SetupPage() {
             />
           )}
         </Field>
-        <Field label="Password" hint="At least 12 characters." error={errors.password?.message}>
+        <Field
+          label="Password"
+          labelClassName="font-semibold"
+          hint="At least 12 characters."
+          error={errors.password?.message}
+        >
           {(p) => (
-            <PasswordInput
+            <FramedPasswordInput
               autoComplete="new-password"
               placeholder="At least 12 characters"
               {...p}
@@ -151,9 +163,7 @@ export function SetupPage() {
             />
           )}
         </Field>
-        <Button type="submit" className="w-full" loading={m.isPending}>
-          Create account
-        </Button>
+        <FormSubmit loading={m.isPending}>Create account</FormSubmit>
       </form>
     </AuthLayout>
   );

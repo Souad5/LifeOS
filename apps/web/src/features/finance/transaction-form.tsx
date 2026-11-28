@@ -231,21 +231,16 @@ export function TransactionForm({
           )}
         </Field>
       </div>
-      <div className="flex flex-wrap justify-end gap-2">
+      <div className="flex flex-wrap items-center justify-end gap-2">
         <Button variant="outline" onClick={onClose}>
           Cancel
         </Button>
         {!edit && kind !== "transfer" && (
-          <Button
-            type="button"
-            variant="secondary"
-            disabled={save.isPending}
-            onClick={(e) => submit(e, true)}
-          >
+          <Button type="button" variant="outline" disabled={save.isPending} onClick={(e) => submit(e, true)}>
             Save &amp; add another
           </Button>
         )}
-        <Button type="submit" loading={save.isPending}>
+        <Button variant="raised" type="submit" className="w-full sm:w-auto" loading={save.isPending}>
           Save transaction
         </Button>
       </div>

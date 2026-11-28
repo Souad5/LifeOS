@@ -117,7 +117,7 @@ export function GoalDetail({ goal }: { goal: GoalDto }) {
               onChange={(e) => setTitle(e.target.value)}
             />
           </div>
-          <Button type="submit" loading={add.isPending} disabled={!title.trim()}>
+          <Button variant="raised" type="submit" loading={add.isPending} disabled={!title.trim()}>
             <Plus aria-hidden /> Add milestone
           </Button>
         </form>

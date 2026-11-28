@@ -84,7 +84,13 @@ function DueRow({ r, accountName }: { r: RecurringDto; accountName: string }) {
             />
           )}
         </Field>
-        <Button type="submit" className="mt-6" loading={post.isPending} disabled={skip.isPending}>
+        <Button
+          variant="raised"
+          type="submit"
+          className="mt-6"
+          loading={post.isPending}
+          disabled={skip.isPending}
+        >
           Record {r.type === "income" ? "income" : "expense"}
         </Button>
         <Button
@@ -232,11 +238,11 @@ function RecurringForm({ onSaved, onClose }: { onSaved: () => void; onClose: () 
           )}
         </Field>
       </div>
-      <div className="flex justify-end gap-2">
+      <div className="flex flex-wrap items-center justify-end gap-2">
         <Button variant="outline" onClick={onClose}>
           Cancel
         </Button>
-        <Button type="submit" loading={save.isPending}>
+        <Button variant="raised" type="submit" loading={save.isPending}>
           Save
         </Button>
       </div>
@@ -279,7 +285,11 @@ export function RecurringPage() {
           Monthly rent, bills and salary. Nothing is recorded by itself: when one is due, confirm the amount
           and it becomes a normal transaction.
         </p>
-        <Button onClick={() => setCreating(true)} disabled={!accounts.data || accounts.data.length === 0}>
+        <Button
+          variant="raised"
+          onClick={() => setCreating(true)}
+          disabled={!accounts.data || accounts.data.length === 0}
+        >
           <Plus aria-hidden /> New monthly item
         </Button>
       </div>
@@ -298,7 +308,7 @@ export function RecurringPage() {
           <h2 className="flex items-center gap-2 text-sm font-semibold">
             <CalendarClock className="size-4" aria-hidden /> Due now
           </h2>
-          <ul className="divide-y border-y">
+          <ul className="panel divide-y px-4">
             {due.map((r) => (
               <DueRow key={`${r.id}-${r.nextDue}`} r={r} accountName={accountName(r.accountId)} />
             ))}
@@ -309,7 +319,7 @@ export function RecurringPage() {
       {rest.length > 0 && (
         <section aria-label="Upcoming">
           <h2 className="text-sm font-semibold">Upcoming and paused</h2>
-          <ul className="divide-y border-y">
+          <ul className="panel divide-y px-4">
             {rest.map((r) => (
               <li key={r.id} className="flex items-center gap-3 py-3">
                 <div className="min-w-0 flex-1">

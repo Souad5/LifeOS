@@ -105,11 +105,11 @@ export function OverviewPage() {
       {q.data && (
         <>
           {q.data.transactionCount === 0 ? (
-            <p className="border-y py-6 text-center text-sm text-muted-foreground">
+            <p className="panel py-6 text-center text-sm text-muted-foreground">
               No transactions recorded this month
             </p>
           ) : (
-            <dl className="grid divide-y border-y sm:grid-cols-3 sm:divide-x sm:divide-y-0">
+            <dl className="panel grid divide-y px-4 sm:grid-cols-3 sm:divide-x sm:divide-y-0">
               {[
                 ["Income", q.data.incomeMinor],
                 ["Expenses", q.data.expensesMinor],
@@ -134,8 +134,8 @@ export function OverviewPage() {
             </p>
           )}
 
-          <div className="grid gap-x-12 gap-y-8 lg:grid-cols-2">
-            <section aria-label="Accounts and net worth">
+          <div className="grid gap-4 lg:grid-cols-2">
+            <section aria-label="Accounts and net worth" className="panel p-4 sm:p-5">
               <h2 className="mb-2 text-sm font-semibold">Net worth</h2>
               <p className="text-xl font-semibold tabular-nums">{formatMoney(q.data.netWorthMinor)}</p>
               <p className="mt-1 text-xs text-muted-foreground">
@@ -153,7 +153,7 @@ export function OverviewPage() {
               </ul>
             </section>
 
-            <section aria-label="Budgets">
+            <section aria-label="Budgets" className="panel p-4 sm:p-5">
               <h2 className="mb-2 text-sm font-semibold">Budgets</h2>
               {q.data.budgets.length === 0 ? (
                 <p className="text-sm text-muted-foreground">
@@ -178,7 +178,7 @@ export function OverviewPage() {
           </div>
 
           {q.data.expensesByCategory.length > 0 && (
-            <section aria-label="Spending by category">
+            <section aria-label="Spending by category" className="panel p-4 sm:p-5">
               <h2 className="mb-2 text-sm font-semibold">Spending by category</h2>
               <ul className="divide-y border-y text-sm">
                 {[...q.data.expensesByCategory]

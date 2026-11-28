@@ -9,6 +9,7 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 import { Alert } from "@/components/ui/feedback";
 import { Field, Input } from "@/components/ui/field";
 import { SelectField } from "@/components/ui/select-field";
+import { TableToolbar } from "@/components/shared/table-toolbar";
 import { Skeleton } from "@/components/ui/skeleton";
 import { DataTable } from "@/components/shared/data-table";
 import type { ColumnDef } from "@tanstack/react-table";
@@ -16,6 +17,7 @@ import { RowMenu } from "@/components/shared/row-menu";
 import { ApiError } from "@/lib/api";
 import { createAccount, deleteAccount, updateAccount } from "./finance-api";
 import { useAccounts, useMoneyField } from "./shared";
+import { moneyWords } from "./search";
 
 const TYPE_LABEL: Record<AccountType, string> = {
   cash: "Cash",
@@ -100,11 +102,11 @@ function AccountForm({
         Money already in this account when you start tracking. Salary and other income go in Transactions as
         Income, not here.
       </p>
-      <div className="flex justify-end gap-2">
+      <div className="flex flex-wrap items-center justify-end gap-2">
         <Button variant="outline" onClick={onClose}>
           Cancel
         </Button>
-        <Button type="submit" loading={save.isPending}>
+        <Button variant="raised" type="submit" loading={save.isPending}>
           {edit ? "Save changes" : "Save account"}
         </Button>
       </div>
@@ -117,6 +119,9 @@ export function AccountsPage() {
   const q = useAccounts(true);
   const [creating, setCreating] = useState(false);
   const [editing, setEditing] = useState<AccountDto | null>(null);
+  const [search, setSearch] = useState("");
+  const [kind, setKind] = useState("all");
+  const shown = (q.data ?? []).filter((a) => kind === "all" || a.type === kind);
   const total = (q.data ?? []).filter((a) => !a.archived).reduce((sum, a) => sum + a.balanceMinor, 0);
   const refresh = () => void qc.invalidateQueries({ queryKey: ["finance"] });
   const fail = (e: unknown) => toast.error(e instanceof ApiError ? e.message : "Something went wrong");
@@ -209,7 +214,7 @@ export function AccountsPage() {
           <p className="text-xs text-muted-foreground">Total across your accounts</p>
           <p className="text-2xl font-semibold tabular-nums">{formatMoney(total)}</p>
         </div>
-        <Button onClick={() => setCreating(true)}>
+        <Button variant="raised" onClick={() => setCreating(true)}>
           <Plus aria-hidden /> New account
         </Button>
       </div>
@@ -222,9 +227,44 @@ export function AccountsPage() {
         />
       )}
       {q.data && q.data.length > 0 && (
-        <DataTable data={q.data} columns={columns} label="Accounts" getRowId={(a) => a.id} />
+        <TableToolbar
+          search={search}
+          onSearch={setSearch}
+          label="Search account name, type or balance"
+          placeholder="Search accounts"
+          activeFilters={kind === "all" ? 0 : 1}
+          onClearFilters={() => setKind("all")}
+          filters={
+            <div className="w-full sm:w-40">
+              <SelectField
+                aria-label="Filter by type"
+                value={kind}
+                onValueChange={setKind}
+                options={[
+                  { value: "all", label: "All types" },
+                  ...ACCOUNT_TYPES.map((t) => ({ value: t, label: TYPE_LABEL[t] })),
+                ]}
+              />
+            </div>
+          }
+        />
       )}
-      <div className="space-y-1 rounded-lg bg-muted/50 p-3 text-sm text-muted-foreground">
+      {q.data && q.data.length > 0 && shown.length === 0 && kind !== "all" && search === "" && (
+        <p className="text-sm text-muted-foreground">No accounts of this type.</p>
+      )}
+      {q.data && q.data.length > 0 && (
+        <DataTable
+          data={shown}
+          columns={columns}
+          label="Accounts"
+          getRowId={(a) => a.id}
+          search={search}
+          searchText={(a) =>
+            [a.name, TYPE_LABEL[a.type], a.archived ? "archived" : "", moneyWords(a.balanceMinor)].join(" ")
+          }
+        />
+      )}
+      <div className="panel space-y-1 p-4 text-sm text-muted-foreground">
         <p className="font-medium text-foreground">How accounts work</p>
         <p>
           An account is one wallet or bank account. Its balance is what it started with, plus what changed

@@ -5,6 +5,16 @@ import { csrfProtection, loadSession } from "./middleware/auth";
 import { accessLog, errorHandler, notFoundHandler, requestId } from "./middleware/common";
 import type { AppContext } from "./middleware/context";
 import { authRoutes, type AuthRouteOptions } from "./modules/auth/routes";
+import { categoryRoutes } from "./modules/categories/routes";
+import { calendarRoutes } from "./modules/calendar/routes";
+import { financeRoutes } from "./modules/finance/routes";
+import { goalRoutes } from "./modules/goals/routes";
+import { exportRoutes } from "./modules/export/routes";
+import { reportRoutes } from "./modules/reports/routes";
+import { habitRoutes } from "./modules/habits/routes";
+import { holidayRoutes } from "./modules/holidays/routes";
+import { projectRoutes } from "./modules/projects/routes";
+import { taskRoutes } from "./modules/tasks/routes";
 import { settingsRoutes } from "./modules/settings/routes";
 
 export function createApp(ctx: AppContext, opts: Partial<AuthRouteOptions> = {}): Express {
@@ -36,6 +46,16 @@ export function createApp(ctx: AppContext, opts: Partial<AuthRouteOptions> = {})
     authRoutes(ctx, { loginRateLimit: opts.loginRateLimit ?? { windowMs: 15 * 60_000, max: 20 } }),
   );
   api.use("/settings", settingsRoutes(ctx));
+  api.use("/categories", categoryRoutes(ctx));
+  api.use("/projects", projectRoutes(ctx));
+  api.use("/tasks", taskRoutes(ctx));
+  api.use("/habits", habitRoutes(ctx));
+  api.use("/reports", reportRoutes(ctx));
+  api.use("/export", exportRoutes(ctx));
+  api.use("/holidays", holidayRoutes(ctx));
+  api.use("/goals", goalRoutes(ctx));
+  api.use("/finance", financeRoutes(ctx));
+  api.use("/calendar", calendarRoutes(ctx));
 
   app.use("/api/v1", api);
   app.use(notFoundHandler);

@@ -1,7 +1,7 @@
 import type { AuthSessionState, AuthUser, Preferences } from "@lifeos/shared";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { createContext, useContext, useEffect, type ReactNode } from "react";
-import { Skeleton } from "@/components/ui/feedback";
+import { Skeleton } from "@/components/ui/skeleton";
 import { ErrorState } from "@/components/shared/page";
 import { api, setCsrfToken } from "@/lib/api";
 
@@ -20,6 +20,9 @@ export const useAuth = () => {
   return v;
 };
 
+/** Like useAuth, but returns null outside <AuthProvider> (e.g. in isolated component tests). */
+export const useAuthOptional = () => useContext(AuthContext);
+
 export const useSessionState = () =>
   useQuery({
     queryKey: SESSION_KEY,
@@ -32,11 +35,12 @@ export const useSessionState = () =>
     retry: false,
   });
 
-function applyTheme(theme: Preferences["theme"] | undefined) {
-  const root = document.documentElement;
-  const dark =
-    theme === "DARK" || (theme === "SYSTEM" && window.matchMedia?.("(prefers-color-scheme: dark)").matches);
-  root.dataset.theme = dark ? "dark" : "light";
+export const isDarkTheme = (theme: Preferences["theme"] | undefined) =>
+  theme === "DARK" || (theme === "SYSTEM" && !!window.matchMedia?.("(prefers-color-scheme: dark)").matches);
+
+/** Puts the theme on <html> right now. Called both when the session loads and the instant the toggle is pressed. */
+export function applyTheme(theme: Preferences["theme"] | undefined) {
+  document.documentElement.dataset.theme = isDarkTheme(theme) ? "dark" : "light";
 }
 
 export function AuthProvider({
@@ -51,7 +55,11 @@ export function AuthProvider({
     mutationFn: () => api("/auth/logout", { method: "POST" }),
     onSettled: () => {
       setCsrfToken(null);
-      void qc.clear();
+      // Drop everything private, but keep the session query itself: the app is watching it, and deleting
+      // it (qc.clear()) would leave the signed-in screens showing with nothing telling them to leave.
+      qc.removeQueries({ predicate: (q) => q.queryKey[0] !== SESSION_KEY[0] });
+      const signedOut: AuthSessionState = { authenticated: false, setupRequired: false };
+      qc.setQueryData(SESSION_KEY, signedOut);
       void qc.invalidateQueries({ queryKey: SESSION_KEY });
     },
   });

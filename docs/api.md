@@ -9,8 +9,16 @@
 - **Idempotency:** creates that must not be duplicated accept `Idempotency-Key`; implemented by `runIdempotent` (`apps/api/src/lib/idempotency.ts`), which stores the response in the same DB transaction as the business write.
 - **Rate limiting:** login, setup and password change.
 - **Logging:** metadata only (method, route template, status, duration, requestId, userId). Never bodies, queries, cookies or tokens.
-- **Pagination (from Phase 3):** cursor-based `?limit=&cursor=`; sort/filter only on allow-listed fields.
+- **Pagination:** cursor-based `?limit=&cursor=` (limit 1–100, default 50; cursor is the `nextCursor` id from the previous page). List responses are `{ data: { items, nextCursor } }`. Sort/filter only on allow-listed fields.
 
 ## Foundation endpoints
 
 `GET /health` · `GET /auth/session` · `POST /auth/setup|login|logout|password` · `GET /auth/sessions` · `DELETE /auth/sessions/:id` · `GET|PATCH /settings` · `PATCH /settings/profile`
+
+## Planning endpoints
+
+- `categories`: `GET /`, `POST /`, `PATCH /:id`, `DELETE /:id` (409 while tasks use it; names unique per user, case-insensitive).
+- `projects`: `GET /` (`?status`), `POST /`, `GET|PATCH|DELETE /:id`, `POST /:id/restore`. Delete is soft.
+- `tasks`: `GET /` with `status, priority, projectId, categoryId, dueFrom, dueTo, overdue, q, sort` (`dueAt|priority|createdAt|title`, `-` prefix = descending); `POST /`, `GET|PATCH|DELETE /:id`, `POST /:id/{complete|reopen|cancel|restore}`. `PATCH` cannot set `completed`/`cancelled`; use the action endpoints.
+- Recurring tasks: `POST /tasks` with `recurrence: { rule, localTime, timezone?, startDate? }`. `PATCH|DELETE /tasks/:id?scope=this|future|series` (default `this`). `series`/`future` accept only title, description, notes, priority, category, project, estimate and `dueAt` (changes the time of day).
+- `GET /tasks?groupRepeats=true` shows each repeating series once (its next open occurrence, with `seriesSummary` such as "Weekdays at 09:30"); one-off tasks and completed or cancelled occurrences are listed normally. Non-UUID ids are 404. `GET /tasks` tops up each active series' occurrences (idempotent), so it performs writes.

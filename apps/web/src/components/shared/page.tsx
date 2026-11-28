@@ -7,16 +7,19 @@ export function PageHeader({
   title,
   description,
   actions,
+  srOnlyTitle,
 }: {
   title: string;
   description?: string;
   actions?: ReactNode;
+  /** The page already shows its name elsewhere (e.g. as a tab): keep the heading for screen readers only. */
+  srOnlyTitle?: boolean;
 }) {
   return (
-    <header className="mb-6 flex flex-wrap items-end justify-between gap-3">
+    <header className="mb-5 flex flex-wrap items-center justify-between gap-3">
       <div>
-        <h1 className="text-2xl font-semibold tracking-tight">{title}</h1>
-        {description && <p className="mt-1 max-w-prose text-muted">{description}</p>}
+        <h1 className={srOnlyTitle ? "sr-only" : "text-xl font-semibold tracking-tight"}>{title}</h1>
+        {description && <p className="mt-0.5 max-w-prose text-sm text-muted-foreground">{description}</p>}
       </div>
       {actions && <div className="flex gap-2">{actions}</div>}
     </header>
@@ -33,9 +36,9 @@ export function EmptyState({
   action?: ReactNode;
 }) {
   return (
-    <div className="rounded-(--radius-panel) border border-dashed border-border-strong px-6 py-10 text-center">
+    <div className="panel px-6 py-12 text-center">
       <p className="font-medium">{title}</p>
-      {description && <p className="mx-auto mt-1 max-w-sm text-sm text-muted">{description}</p>}
+      {description && <p className="mx-auto mt-1 max-w-sm text-sm text-muted-foreground">{description}</p>}
       {action && <div className="mt-4 flex justify-center">{action}</div>}
     </div>
   );
@@ -47,7 +50,7 @@ export function ErrorState({ error, onRetry }: { error: unknown; onRetry?: () =>
     <div className="space-y-3">
       <Alert tone="error">{message}</Alert>
       {onRetry && (
-        <Button variant="secondary" size="sm" onClick={onRetry}>
+        <Button variant="outline" size="sm" onClick={onRetry}>
           Try again
         </Button>
       )}

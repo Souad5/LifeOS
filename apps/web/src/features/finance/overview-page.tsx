@@ -1,0 +1,199 @@
+import { formatMoney, type BudgetLineDto } from "@lifeos/shared";
+import { useQuery } from "@tanstack/react-query";
+import { ChevronLeft, ChevronRight } from "lucide-react";
+import { useState } from "react";
+import { ErrorState } from "@/components/shared/page";
+import { Button } from "@/components/ui/button";
+import { Progress } from "@/components/ui/progress";
+import { Skeleton } from "@/components/ui/skeleton";
+import { useAuthOptional } from "@/features/auth/auth-context";
+import { todayIn } from "@/lib/tz";
+import { getSummary } from "./finance-api";
+import { useCategories } from "./shared";
+
+export const shiftMonth = (month: string, by: number) => {
+  const [y, m] = month.split("-").map(Number) as [number, number];
+  const d = new Date(Date.UTC(y, m - 1 + by, 1));
+  return `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, "0")}`;
+};
+export const monthLabel = (month: string) =>
+  new Intl.DateTimeFormat(undefined, { month: "long", year: "numeric", timeZone: "UTC" }).format(
+    new Date(`${month}-01T00:00:00Z`),
+  );
+
+export function MonthPicker({ month, onChange }: { month: string; onChange: (m: string) => void }) {
+  return (
+    <div className="flex items-center gap-1">
+      <Button
+        variant="outline"
+        size="icon"
+        aria-label="Previous month"
+        onClick={() => onChange(shiftMonth(month, -1))}
+      >
+        <ChevronLeft aria-hidden />
+      </Button>
+      <span className="min-w-36 text-center text-sm font-medium" aria-live="polite">
+        {monthLabel(month)}
+      </span>
+      <Button
+        variant="outline"
+        size="icon"
+        aria-label="Next month"
+        onClick={() => onChange(shiftMonth(month, 1))}
+      >
+        <ChevronRight aria-hidden />
+      </Button>
+    </div>
+  );
+}
+
+export function BudgetBar({ line, name }: { line: BudgetLineDto; name: string }) {
+  const pct = line.percentUsed === null ? 0 : Math.max(0, Math.min(100, Math.round(line.percentUsed * 100)));
+  const atLimit = line.state === "over" && line.remainingMinor === 0;
+  const text =
+    line.state === "over" && !atLimit
+      ? `Over budget by ${formatMoney(-line.remainingMinor)}`
+      : atLimit
+        ? "At limit"
+        : `${formatMoney(line.remainingMinor)} left`;
+  // The bar changes colour with the state, and the state is also written out, so colour is never the only signal.
+  const tone =
+    line.state === "over" && !atLimit
+      ? "[&>[data-slot=progress-indicator]]:bg-destructive"
+      : line.state === "warning"
+        ? "[&>[data-slot=progress-indicator]]:bg-warning"
+        : "";
+  return (
+    <li className="space-y-1.5">
+      <div className="flex items-center justify-between text-sm">
+        <span className="font-medium">{name}</span>
+        <span
+          className={
+            line.state === "over" && !atLimit ? "font-medium text-destructive" : "text-muted-foreground"
+          }
+        >
+          {text}
+        </span>
+      </div>
+      <Progress className={tone} value={pct} aria-valuenow={pct} aria-label={`${name} budget used`} />
+      <div className="flex justify-between text-xs text-muted-foreground">
+        <span>
+          {formatMoney(line.spentMinor)} of {formatMoney(line.limitMinor)}
+        </span>
+        {line.state === "warning" && <span className="font-medium text-warning">Near limit</span>}
+        {line.state === "over" && !atLimit && (
+          <span className="font-medium text-destructive">Over limit</span>
+        )}
+      </div>
+    </li>
+  );
+}
+
+export function OverviewPage() {
+  const tz = useAuthOptional()?.preferences?.timezone ?? "Asia/Dhaka";
+  const [month, setMonth] = useState(() => todayIn(tz).slice(0, 7));
+  const q = useQuery({ queryKey: ["finance", "summary", month], queryFn: () => getSummary(month) });
+  const cats = useCategories();
+  const catName = (id: string | null) =>
+    id ? (cats.data?.find((c) => c.id === id)?.name ?? "Category") : "Uncategorised";
+
+  return (
+    <div className="space-y-4">
+      <MonthPicker month={month} onChange={setMonth} />
+      {q.isPending && <Skeleton className="h-16" aria-busy="true" />}
+      {q.isError && <ErrorState error={q.error} onRetry={() => void q.refetch()} />}
+      {q.data && (
+        <>
+          {q.data.transactionCount === 0 ? (
+            <p className="panel py-6 text-center text-sm text-muted-foreground">
+              No transactions recorded this month
+            </p>
+          ) : (
+            <dl className="panel grid divide-y px-4 sm:grid-cols-3 sm:divide-x sm:divide-y-0">
+              {[
+                ["Income", q.data.incomeMinor],
+                ["Expenses", q.data.expensesMinor],
+                ["Net cash flow", q.data.netCashFlowMinor],
+              ].map(([label, v], i) => (
+                <div
+                  key={label as string}
+                  className={`flex items-baseline justify-between gap-3 py-3 sm:block ${i === 0 ? "sm:pr-4" : "sm:px-4"}`}
+                >
+                  <dt className="text-xs text-muted-foreground">{label}</dt>
+                  <dd className="text-lg font-semibold tabular-nums sm:mt-0.5 sm:text-xl">
+                    {formatMoney(v as number)}
+                  </dd>
+                </div>
+              ))}
+            </dl>
+          )}
+          {q.data.transactionCount > 0 && q.data.incomeMinor === 0 && (
+            <p className="rounded-lg bg-muted/50 p-3 text-sm text-muted-foreground">
+              No income recorded this month. Add salary in Transactions as <strong>Income</strong>. An
+              account's opening balance is not counted as income.
+            </p>
+          )}
+
+          <div className="grid gap-4 lg:grid-cols-2">
+            <section aria-label="Accounts and net worth" className="panel p-4 sm:p-5">
+              <h2 className="mb-2 text-sm font-semibold">Net worth</h2>
+              <p className="text-xl font-semibold tabular-nums">{formatMoney(q.data.netWorthMinor)}</p>
+              <p className="mt-1 text-xs text-muted-foreground">
+                Accounts {formatMoney(q.data.assetsMinor)} + owed to you{" "}
+                {formatMoney(q.data.receivablesMinor)} − you owe {formatMoney(q.data.liabilitiesMinor)}.
+                Transfers between your accounts don't change it.
+              </p>
+              <ul className="mt-3 divide-y border-y text-sm">
+                {q.data.accounts.map((a) => (
+                  <li key={a.id} className="flex justify-between py-2">
+                    <span>{a.name}</span>
+                    <span className="font-medium tabular-nums">{formatMoney(a.balanceMinor)}</span>
+                  </li>
+                ))}
+              </ul>
+            </section>
+
+            <section aria-label="Budgets" className="panel p-4 sm:p-5">
+              <h2 className="mb-2 text-sm font-semibold">Budgets</h2>
+              {q.data.budgets.length === 0 ? (
+                <p className="text-sm text-muted-foreground">
+                  No budgets for this month. Set them on the Budgets tab.
+                </p>
+              ) : (
+                <ul className="space-y-4">
+                  {q.data.budgets.map((b) => (
+                    <BudgetBar key={b.categoryId} line={b} name={catName(b.categoryId)} />
+                  ))}
+                </ul>
+              )}
+              {q.data.unbudgetedSpendMinor !== 0 && (
+                <p className="mt-4 border-t pt-3 text-sm text-muted-foreground">
+                  Unbudgeted spending:{" "}
+                  <strong className="font-medium text-foreground">
+                    {formatMoney(q.data.unbudgetedSpendMinor)}
+                  </strong>
+                </p>
+              )}
+            </section>
+          </div>
+
+          {q.data.expensesByCategory.length > 0 && (
+            <section aria-label="Spending by category" className="panel p-4 sm:p-5">
+              <h2 className="mb-2 text-sm font-semibold">Spending by category</h2>
+              <ul className="divide-y border-y text-sm">
+                {[...q.data.expensesByCategory]
+                  .sort((a, b) => b.amountMinor - a.amountMinor)
+                  .map((c) => (
+                    <li key={c.categoryId ?? "none"} className="flex justify-between py-2">
+                      <span>{catName(c.categoryId)}</span>
+                      <span className="font-medium tabular-nums">{formatMoney(c.amountMinor)}</span>
+                    </li>
+                  ))}
+              </ul>
+            </section>
+          )}
+        </>
+      )}
+    </div>
+  );
+}

@@ -1,5 +1,7 @@
 @import "tailwindcss";
 
+@custom-variant dark (&:is([data-theme="dark"] *));
+
 /* ---------- Design tokens (light-first) ---------- */
 :root {
   --bg: #faf9f7;
@@ -20,8 +22,18 @@
   --warning: #8a5a00;
   --warning-soft: #fdf1d9;
   --ring: #2f5d50;
+  --radius: 0.5rem;
   --shadow-pop: 0 8px 28px rgb(28 27 25 / 0.14);
   color-scheme: light;
+  /* shadcn sidebar tokens, mapped onto the LifeOS palette (so dark mode follows automatically) */
+  --sidebar: var(--surface);
+  --sidebar-foreground: var(--text);
+  --sidebar-primary: var(--accent);
+  --sidebar-primary-foreground: var(--accent-fg);
+  --sidebar-accent: var(--accent-soft);
+  --sidebar-accent-foreground: var(--text);
+  --sidebar-border: var(--border);
+  --sidebar-ring: var(--ring);
 }
 
 :root[data-theme="dark"] {
@@ -48,31 +60,78 @@
 }
 
 @theme inline {
+  /* shadcn/ui semantic tokens, mapped onto the LifeOS palette above. */
   --color-bg: var(--bg);
+  --color-text: var(--text);
+  --color-background: var(--bg);
+  --color-foreground: var(--text);
+  --color-card: var(--surface);
+  --color-card-foreground: var(--text);
+  --color-popover: var(--surface);
+  --color-popover-foreground: var(--text);
+  --color-primary: var(--accent);
+  --color-primary-foreground: var(--accent-fg);
+  --color-secondary: var(--surface-muted);
+  --color-secondary-foreground: var(--text);
+  --color-muted: var(--surface-muted);
+  --color-muted-foreground: var(--text-muted);
+  --color-accent: var(--surface-muted);
+  --color-accent-foreground: var(--text);
+  --color-destructive: var(--danger);
+  --color-destructive-foreground: #ffffff;
+  --color-border: var(--border);
+  --color-input: var(--border-strong);
+  --color-ring: var(--ring);
+  /* LifeOS extras */
+  --color-border-strong: var(--border-strong);
   --color-surface: var(--surface);
   --color-surface-muted: var(--surface-muted);
-  --color-border: var(--border);
-  --color-border-strong: var(--border-strong);
-  --color-text: var(--text);
-  --color-muted: var(--text-muted);
-  --color-accent: var(--accent);
-  --color-accent-hover: var(--accent-hover);
-  --color-accent-soft: var(--accent-soft);
-  --color-accent-fg: var(--accent-fg);
+  --color-brand-soft: var(--accent-soft);
   --color-danger: var(--danger);
   --color-danger-soft: var(--danger-soft);
   --color-success: var(--success);
   --color-success-soft: var(--success-soft);
   --color-warning: var(--warning);
   --color-warning-soft: var(--warning-soft);
+  --radius-sm: calc(var(--radius) - 4px);
+  --radius-md: calc(var(--radius) - 2px);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) + 4px);
   --font-sans:
     ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Noto Sans", "Noto Sans Bengali", sans-serif;
   --radius-control: 0.5rem;
   --radius-panel: 0.75rem;
+  --color-sidebar-ring: var(--sidebar-ring);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+  --color-sidebar-primary: var(--sidebar-primary);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar: var(--sidebar);
+}
+
+/* Tailwind 4 draws borders in currentColor by default; shadcn components expect the soft token instead. */
+@layer base {
+  * {
+    border-color: var(--color-border);
+  }
 }
 
 html {
   background: var(--bg);
+  /* iPhone: don't inflate text in landscape, no grey flash on tap, no rubber-banding the whole page */
+  -webkit-text-size-adjust: 100%;
+  -webkit-tap-highlight-color: transparent;
+  overscroll-behavior-y: none;
+}
+
+/* Keep content clear of the notch and the home indicator when the app runs full screen. */
+@utility pt-safe {
+  padding-top: env(safe-area-inset-top);
+}
+@utility pb-safe {
+  padding-bottom: env(safe-area-inset-bottom);
 }
 body {
   margin: 0;
@@ -95,6 +154,10 @@ label[for] {
 :focus-visible {
   outline: 2px solid var(--ring);
   outline-offset: 2px;
+}
+/* The combobox search box draws its own frame; the global ring on top of it looks like a stray border. */
+[data-slot="combobox-input"]:focus-visible {
+  outline: none;
 }
 
 @keyframes skeleton-pulse {
@@ -134,4 +197,70 @@ label[for] {
     animation-iteration-count: 1 !important;
     transition-duration: 0.001ms !important;
   }
+}
+
+.dark {
+  --sidebar: hsl(240 5.9% 10%);
+  --sidebar-foreground: hsl(240 4.8% 95.9%);
+  --sidebar-primary: hsl(224.3 76.3% 48%);
+  --sidebar-primary-foreground: hsl(0 0% 100%);
+  --sidebar-accent: hsl(240 3.7% 15.9%);
+  --sidebar-accent-foreground: hsl(240 4.8% 95.9%);
+  --sidebar-border: hsl(240 3.7% 15.9%);
+  --sidebar-ring: hsl(217.2 91.2% 59.8%);
+}
+
+/* Sidebar scrolls when the menu is taller than the screen, but never shows a scrollbar. */
+[data-sidebar="content"] {
+  scrollbar-width: none;
+}
+[data-sidebar="content"]::-webkit-scrollbar {
+  display: none;
+}
+
+/* Horizontally scrolling tab strips: swipe to scroll, no visible scrollbar. */
+.tabs-scroll {
+  scrollbar-width: none;
+  -webkit-overflow-scrolling: touch;
+}
+.tabs-scroll::-webkit-scrollbar {
+  display: none;
+}
+
+/* Scrolls, but never shows a scrollbar (combobox lists). */
+.no-scrollbar {
+  scrollbar-width: none;
+}
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+/* The framed form inputs show focus on their frame; the global ring on the bare input would double it. */
+[data-slot="framed-input"]:focus-visible,
+[data-slot="table-search"]:focus-visible {
+  outline: none;
+}
+
+/* A white section card on the cream page. Pair with padding (p-4 sm:p-5), or px-4 for lists. */
+@utility panel {
+  border-radius: var(--radius-panel, 0.75rem);
+  border: 1px solid var(--border);
+  background: var(--surface);
+}
+
+/* Responsive safety nets: nothing should ever push a page wider than the screen. */
+html,
+body {
+  max-width: 100%;
+  overflow-x: clip;
+}
+body {
+  /* Long unbroken words (names, notes, URLs) wrap instead of stretching the layout. */
+  overflow-wrap: break-word;
+}
+img,
+svg,
+video,
+canvas {
+  max-width: 100%;
 }

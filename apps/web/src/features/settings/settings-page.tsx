@@ -9,13 +9,21 @@ import {
   type SessionInfo,
 } from "@lifeos/shared";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { Download } from "lucide-react";
 import { useMemo, useState, type ReactNode } from "react";
-import { useForm } from "react-hook-form";
+import { Controller, useForm } from "react-hook-form";
+import { Navigate, NavLink, Route, Routes } from "react-router-dom";
+import { cn } from "@/lib/cn";
 import { z } from "zod";
 import { ErrorState, PageHeader } from "@/components/shared/page";
 import { Button } from "@/components/ui/button";
-import { Alert, Card, Skeleton } from "@/components/ui/feedback";
-import { Field, Input, Select } from "@/components/ui/field";
+import { Alert } from "@/components/ui/feedback";
+import { Badge } from "@/components/ui/badge";
+import { Skeleton } from "@/components/ui/skeleton";
+import { SelectField } from "@/components/ui/select-field";
+import { Checkbox } from "@/components/ui/checkbox";
+import { Field, Input, PasswordInput } from "@/components/ui/field";
+import { Label } from "@/components/ui/label";
 import { SESSION_KEY, useAuth } from "@/features/auth/auth-context";
 import { api, ApiError, applyFieldErrors, setCsrfToken } from "@/lib/api";
 
@@ -29,12 +37,13 @@ function Section({
   children: ReactNode;
 }) {
   return (
-    <Card>
-      <h2 className="text-lg font-semibold">{title}</h2>
-      {description && <p className="mb-4 mt-0.5 text-sm text-muted">{description}</p>}
-      {!description && <div className="mb-4" />}
-      {children}
-    </Card>
+    <section className="panel grid grid-cols-1 gap-x-10 gap-y-4 p-5 sm:p-6 lg:grid-cols-[14rem_minmax(0,1fr)]">
+      <div className="min-w-0">
+        <h2 className="text-sm font-semibold">{title}</h2>
+        {description && <p className="mt-1 text-xs text-muted-foreground">{description}</p>}
+      </div>
+      <div className="min-w-0">{children}</div>
+    </section>
   );
 }
 
@@ -54,6 +63,7 @@ function ProfileForm() {
   });
   const form = useForm<{ displayName: string }>({
     resolver: zodResolver(schema),
+    mode: "onChange",
     defaultValues: { displayName: user?.displayName ?? "" },
   });
   const m = useMutation({
@@ -65,7 +75,9 @@ function ProfileForm() {
     <Section title="Profile">
       <form noValidate className="max-w-sm space-y-4" onSubmit={form.handleSubmit((v) => m.mutate(v))}>
         <Field label="Display name" error={form.formState.errors.displayName?.message}>
-          {(p) => <Input autoComplete="name" {...p} {...form.register("displayName")} />}
+          {(p) => (
+            <Input autoComplete="name" placeholder="Your name" {...p} {...form.register("displayName")} />
+          )}
         </Field>
         <Field label="Email" hint="Your sign-in email can't be changed yet.">
           {(p) => <Input {...p} value={user?.email ?? ""} readOnly disabled />}
@@ -74,7 +86,7 @@ function ProfileForm() {
           saved={m.isSuccess && !form.formState.isDirty}
           error={m.error && !(m.error instanceof ApiError && m.error.fields) ? m.error : null}
         />
-        <Button type="submit" loading={m.isPending}>
+        <Button variant="raised" type="submit" loading={m.isPending}>
           Save profile
         </Button>
       </form>
@@ -97,7 +109,6 @@ function PreferencesForm({ prefs }: { prefs: Preferences }) {
     onError: (e) => applyFieldErrors(e, form.setError),
   });
   const { errors } = form.formState;
-  const num = { setValueAs: (v: string) => Number(v) };
   return (
     <Section
       title="Appearance and regional"
@@ -110,54 +121,126 @@ function PreferencesForm({ prefs }: { prefs: Preferences }) {
       >
         <Field label="Theme" error={errors.theme?.message}>
           {(p) => (
-            <Select {...p} {...form.register("theme")}>
-              <option value="LIGHT">Light</option>
-              <option value="DARK">Dark</option>
-              <option value="SYSTEM">Match system</option>
-            </Select>
+            <Controller
+              control={form.control}
+              name="theme"
+              render={({ field }) => (
+                <SelectField
+                  {...p}
+                  value={String(field.value ?? "")}
+                  onValueChange={(v) => field.onChange(v)}
+                  options={[
+                    { value: "LIGHT", label: "Light" },
+                    { value: "DARK", label: "Dark" },
+                    { value: "SYSTEM", label: "Match system" },
+                  ]}
+                />
+              )}
+            />
           )}
         </Field>
         <Field label="Time zone" error={errors.timezone?.message}>
           {(p) => (
-            <Select {...p} {...form.register("timezone")}>
-              {zones.map((z) => (
-                <option key={z} value={z}>
-                  {z}
-                </option>
-              ))}
-            </Select>
+            <Controller
+              control={form.control}
+              name="timezone"
+              render={({ field }) => (
+                <SelectField
+                  {...p}
+                  value={String(field.value ?? "")}
+                  onValueChange={(v) => field.onChange(v)}
+                  options={zones.map((z) => ({ value: z, label: z }))}
+                />
+              )}
+            />
           )}
         </Field>
         <Field label="Date format" error={errors.dateFormat?.message}>
           {(p) => (
-            <Select {...p} {...form.register("dateFormat")}>
-              {DATE_FORMATS.map((f) => (
-                <option key={f} value={f}>
-                  {f}
-                </option>
-              ))}
-            </Select>
+            <Controller
+              control={form.control}
+              name="dateFormat"
+              render={({ field }) => (
+                <SelectField
+                  {...p}
+                  value={String(field.value ?? "")}
+                  onValueChange={(v) => field.onChange(v)}
+                  options={DATE_FORMATS.map((f) => ({ value: f, label: f }))}
+                />
+              )}
+            />
           )}
         </Field>
         <Field label="Time format" error={errors.timeFormat?.message}>
           {(p) => (
-            <Select {...p} {...form.register("timeFormat")}>
-              <option value="H12">12-hour</option>
-              <option value="H24">24-hour</option>
-            </Select>
+            <Controller
+              control={form.control}
+              name="timeFormat"
+              render={({ field }) => (
+                <SelectField
+                  {...p}
+                  value={String(field.value ?? "")}
+                  onValueChange={(v) => field.onChange(v)}
+                  options={[
+                    { value: "H12", label: "12-hour" },
+                    { value: "H24", label: "24-hour" },
+                  ]}
+                />
+              )}
+            />
           )}
         </Field>
         <Field label="Week starts on" error={errors.weekStartsOn?.message}>
           {(p) => (
-            <Select {...p} {...form.register("weekStartsOn", num)}>
-              {["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"].map((d, i) => (
-                <option key={d} value={i}>
-                  {d}
-                </option>
-              ))}
-            </Select>
+            <Controller
+              control={form.control}
+              name="weekStartsOn"
+              render={({ field }) => (
+                <SelectField
+                  {...p}
+                  value={String(field.value ?? "")}
+                  onValueChange={(v) => field.onChange(Number(v))}
+                  options={["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"].map(
+                    (d, i) => ({ value: String(i), label: d }),
+                  )}
+                />
+              )}
+            />
           )}
         </Field>
+        <fieldset className="space-y-2 sm:col-span-2">
+          <legend className="text-sm font-medium">Weekend days</legend>
+          <p className="text-xs text-muted-foreground">
+            Shown shaded on the calendar. Bangladesh weekend is Friday and Saturday.
+          </p>
+          <Controller
+            control={form.control}
+            name="weekendDays"
+            render={({ field }) => (
+              <div className="flex flex-wrap gap-x-4 gap-y-1">
+                {["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].map((d, i) => (
+                  <div key={d} className="flex min-h-11 items-center gap-1.5 md:min-h-0">
+                    <Checkbox
+                      id={`weekend-${i}`}
+                      checked={field.value.includes(i)}
+                      onCheckedChange={(c) =>
+                        field.onChange(
+                          c === true ? [...field.value, i].sort() : field.value.filter((x) => x !== i),
+                        )
+                      }
+                    />
+                    <Label htmlFor={`weekend-${i}`} className="font-normal">
+                      {d}
+                    </Label>
+                  </div>
+                ))}
+              </div>
+            )}
+          />
+          {errors.weekendDays?.message && (
+            <p className="text-sm text-destructive">{errors.weekendDays.message}</p>
+          )}
+        </fieldset>
         <Field label="Currency" hint="Taka (৳). Other currencies aren't supported yet.">
           {(p) => <Input {...p} value="BDT (৳)" readOnly disabled />}
         </Field>
@@ -166,7 +249,7 @@ function PreferencesForm({ prefs }: { prefs: Preferences }) {
             saved={m.isSuccess && !form.formState.isDirty}
             error={m.error && !(m.error instanceof ApiError && m.error.fields) ? m.error : null}
           />
-          <Button type="submit" loading={m.isPending}>
+          <Button variant="raised" type="submit" loading={m.isPending}>
             Save settings
           </Button>
         </div>
@@ -179,6 +262,7 @@ function PasswordForm() {
   const qc = useQueryClient();
   const form = useForm<ChangePasswordInput>({
     resolver: zodResolver(changePasswordSchema),
+    mode: "onChange",
     defaultValues: { currentPassword: "", newPassword: "" },
   });
   const m = useMutation({
@@ -198,9 +282,9 @@ function PasswordForm() {
       <form noValidate className="max-w-sm space-y-4" onSubmit={form.handleSubmit((v) => m.mutate(v))}>
         <Field label="Current password" error={errors.currentPassword?.message}>
           {(p) => (
-            <Input
-              type="password"
+            <PasswordInput
               autoComplete="current-password"
+              placeholder="Enter your current password"
               {...p}
               {...form.register("currentPassword")}
             />
@@ -208,14 +292,19 @@ function PasswordForm() {
         </Field>
         <Field label="New password" hint="At least 12 characters." error={errors.newPassword?.message}>
           {(p) => (
-            <Input type="password" autoComplete="new-password" {...p} {...form.register("newPassword")} />
+            <PasswordInput
+              autoComplete="new-password"
+              placeholder="At least 12 characters"
+              {...p}
+              {...form.register("newPassword")}
+            />
           )}
         </Field>
         <SaveStatus
           saved={m.isSuccess}
           error={m.error && !(m.error instanceof ApiError && m.error.fields) ? m.error : null}
         />
-        <Button type="submit" loading={m.isPending}>
+        <Button variant="raised" type="submit" loading={m.isPending}>
           Change password
         </Button>
       </form>
@@ -252,19 +341,23 @@ function SessionsList() {
       {q.data && (
         <ul className="divide-y divide-border">
           {q.data.map((s) => (
-            <li key={s.id} className="flex flex-wrap items-center justify-between gap-2 py-3">
+            <li key={s.id} className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 py-3">
               <div className="min-w-0">
-                <p className="truncate text-sm font-medium">
-                  {s.userAgent ?? "Unknown device"}
+                <p className="text-sm font-medium break-words" title={s.userAgent ?? undefined}>
+                  {deviceName(s.userAgent)}
                   {s.current && (
-                    <span className="ml-2 rounded bg-accent-soft px-1.5 py-0.5 text-xs">This device</span>
+                    <Badge variant="secondary" className="ml-2">
+                      This device
+                    </Badge>
                   )}
                 </p>
-                <p className="text-xs text-muted">Last active {new Date(s.lastSeenAt).toLocaleString()}</p>
+                <p className="text-xs text-muted-foreground">
+                  Last active {new Date(s.lastSeenAt).toLocaleString()}
+                </p>
               </div>
               {!s.current && (
                 <Button
-                  variant="secondary"
+                  variant="outline"
                   size="sm"
                   loading={revoking === s.id}
                   onClick={() => revoke.mutate(s.id)}
@@ -280,16 +373,112 @@ function SessionsList() {
   );
 }
 
+/** A readable device name from a browser's user-agent text, e.g. "iPhone · Safari". */
+export function deviceName(ua: string | null | undefined): string {
+  if (!ua) return "Unknown device";
+  const os = /iPhone/.test(ua)
+    ? "iPhone"
+    : /iPad/.test(ua)
+      ? "iPad"
+      : /Android/.test(ua)
+        ? "Android"
+        : /Windows/.test(ua)
+          ? "Windows"
+          : /Mac OS X|Macintosh/.test(ua)
+            ? "Mac"
+            : /Linux|X11/.test(ua)
+              ? "Linux"
+              : null;
+  const browser = /Claude\//.test(ua)
+    ? "Claude app"
+    : /Edg\//.test(ua)
+      ? "Edge"
+      : /Firefox\//.test(ua) || /FxiOS/.test(ua)
+        ? "Firefox"
+        : /CriOS|Chrome\//.test(ua)
+          ? "Chrome"
+          : /Safari\//.test(ua)
+            ? "Safari"
+            : null;
+  return [os, browser].filter(Boolean).join(" · ") || "Unknown device";
+}
+
+export function DataExport() {
+  return (
+    <Section
+      title="Your data"
+      description="Download a copy whenever you like. Keep backups somewhere safe: they contain all your records."
+    >
+      <div className="flex max-w-2xl flex-wrap gap-3">
+        <Button asChild>
+          <a href="/api/v1/export" download>
+            <Download aria-hidden /> Download full backup (JSON)
+          </a>
+        </Button>
+        <Button asChild variant="outline">
+          <a href="/api/v1/export/transactions.csv" download>
+            <Download aria-hidden /> Download transactions (CSV)
+          </a>
+        </Button>
+      </div>
+      <p className="mt-3 max-w-2xl text-xs text-muted-foreground">
+        The backup holds tasks, habits, goals, finance, calendar and holidays. Money is in paisa. The CSV
+        opens in Excel or Google Sheets.
+      </p>
+    </Section>
+  );
+}
+
+const TABS = [
+  { to: "/settings", label: "Profile", end: true },
+  { to: "/settings/preferences", label: "Preferences" },
+  { to: "/settings/security", label: "Security" },
+  { to: "/settings/data", label: "Your data" },
+];
+
 export function SettingsPage() {
   const { preferences } = useAuth();
   return (
     <>
-      <PageHeader title="Settings" description="Your profile, preferences and account security." />
+      <PageHeader title="Settings" />
+      <nav
+        aria-label="Settings sections"
+        className="tabs-scroll mb-5 flex gap-1 overflow-x-auto overflow-y-hidden border-b"
+      >
+        {TABS.map((t) => (
+          <NavLink
+            key={t.to}
+            to={t.to}
+            end={t.end}
+            className={({ isActive }) =>
+              cn(
+                "-mb-px whitespace-nowrap border-b-2 px-3 py-2.5 text-sm font-medium transition-colors",
+                isActive
+                  ? "border-primary text-foreground"
+                  : "border-transparent text-muted-foreground hover:text-foreground",
+              )
+            }
+          >
+            {t.label}
+          </NavLink>
+        ))}
+      </nav>
       <div className="space-y-5">
-        <ProfileForm />
-        {preferences && <PreferencesForm prefs={preferences} />}
-        <PasswordForm />
-        <SessionsList />
+        <Routes>
+          <Route index element={<ProfileForm />} />
+          <Route path="preferences" element={preferences ? <PreferencesForm prefs={preferences} /> : null} />
+          <Route
+            path="security"
+            element={
+              <>
+                <PasswordForm />
+                <SessionsList />
+              </>
+            }
+          />
+          <Route path="data" element={<DataExport />} />
+          <Route path="*" element={<Navigate to="/settings" replace />} />
+        </Routes>
       </div>
     </>
   );

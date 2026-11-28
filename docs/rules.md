@@ -35,3 +35,10 @@ Completed ≠ cancelled. Reopen clears `completed_at`. Overdue is derived (open 
 ## Reports
 
 Missing data is `null` (shown as "not recorded"), never 0. Transfers are excluded from income/expense. Month comparisons use equal-length comparable periods.
+
+## Recurrence
+
+- Rule kinds: `daily`, `every_n_days`, `weekdays`, `monthly_day` (day 31 clamps to the month's last day), each with an optional `until` date **or** `count` (the first N occurrences of the series).
+- Occurrences are real task rows generated from today through today + 60 days (inclusive) in the user's zone, at the series' local wall time and IANA zone (spring-forward gaps resolve to the next valid time). Unique `(series_id, occurrence_date)` keeps generation idempotent; deleted occurrences are never regenerated.
+- Edit scopes: **this** edits one row and detaches it from later series edits; **series** updates the template and open, untouched rows from today on; **future** ends the old series the day before, starts a new one (remaining `count` is carried over) and moves open untouched rows. Completed, cancelled, detached and deleted rows are never overwritten; their dates are recorded in the new series' `skipDates` so they are not generated twice. On the first occurrence, `future` behaves like `series`.
+- Delete scopes mirror edit scopes and only remove open occurrences; the series then ends.

@@ -1,0 +1,5 @@
+# Sk-Life is a private app: everything useful sits behind a sign-in.
+# Crawlers may see the sign-in page, but never the API.
+User-agent: *
+Allow: /
+Disallow: /api/

@@ -154,6 +154,62 @@ describe("TasksPage", () => {
   });
 });
 
+describe("TasksPage: instant actions", () => {
+  it("shows a task as completed the moment you tick it, before the server answers", async () => {
+    let release!: () => void;
+    const gate = new Promise<void>((r) => (release = r));
+    vi.spyOn(globalThis, "fetch").mockImplementation(async (_u, init) => {
+      if (init?.method === "POST") {
+        await gate;
+        return json(task({ status: "completed" }));
+      }
+      return json({ items: [task()], nextCursor: null });
+    });
+    wrap(<TasksPage />);
+    await userEvent.click(await screen.findByRole("checkbox", { name: "Complete Pay rent" }));
+    // The server hasn't answered yet, but the row already says it is done.
+    expect(screen.getByRole("checkbox", { name: "Reopen Pay rent" })).toBeChecked();
+    release();
+  });
+
+  it("puts the task back if the server refuses", async () => {
+    let release!: () => void;
+    const gate = new Promise<void>((r) => (release = r));
+    vi.spyOn(globalThis, "fetch").mockImplementation(async (_u, init) => {
+      if (init?.method === "POST") {
+        await gate;
+        return err("INTERNAL_ERROR", "Boom", 500);
+      }
+      return json({ items: [task()], nextCursor: null });
+    });
+    wrap(<TasksPage />);
+    await userEvent.click(await screen.findByRole("checkbox", { name: "Complete Pay rent" }));
+    expect(screen.getByRole("checkbox", { name: "Reopen Pay rent" })).toBeChecked();
+    release();
+    expect(await screen.findByRole("checkbox", { name: "Complete Pay rent" })).not.toBeChecked();
+  });
+
+  it("removes a deleted task from the list at once", async () => {
+    let release!: () => void;
+    const gate = new Promise<void>((r) => (release = r));
+    vi.spyOn(globalThis, "fetch").mockImplementation(async (_u, init) => {
+      if (init?.method === "DELETE") {
+        await gate;
+        return json({ ok: true });
+      }
+      return json({ items: [task()], nextCursor: null });
+    });
+    wrap(<TasksPage />);
+    await userEvent.click(await screen.findByRole("button", { name: "More actions for Pay rent" }));
+    await userEvent.click(await screen.findByRole("menuitem", { name: "Delete" }));
+    await userEvent.click(
+      within(await screen.findByRole("alertdialog")).getByRole("button", { name: "Delete" }),
+    );
+    await waitFor(() => expect(screen.queryByText("Pay rent")).not.toBeInTheDocument());
+    release();
+  });
+});
+
 describe("TaskForm", () => {
   it("shows a field error for a blank title and keeps typed values after a server error", async () => {
     const f = vi.spyOn(globalThis, "fetch").mockResolvedValue(err("INTERNAL_ERROR", "Server down", 500));

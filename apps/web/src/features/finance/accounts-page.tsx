@@ -3,7 +3,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Archive, ArchiveRestore, Pencil, Plus, Trash2 } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
-import { EmptyState, ErrorState } from "@/components/shared/page";
+import { EmptyState, ErrorState, PageActions } from "@/components/shared/page";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Alert } from "@/components/ui/feedback";
@@ -214,10 +214,12 @@ export function AccountsPage() {
           <p className="text-xs text-muted-foreground">Total across your accounts</p>
           <p className="text-2xl font-semibold tabular-nums">{formatMoney(total)}</p>
         </div>
+      </div>
+      <PageActions>
         <Button variant="raised" onClick={() => setCreating(true)}>
           <Plus aria-hidden /> New account
         </Button>
-      </div>
+      </PageActions>
       {q.isPending && <Skeleton className="h-16" />}
       {q.isError && <ErrorState error={q.error} onRetry={() => void q.refetch()} />}
       {q.data && q.data.length === 0 && (

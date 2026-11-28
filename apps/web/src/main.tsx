@@ -1,17 +1,22 @@
-import { QueryClientProvider } from "@tanstack/react-query";
+import { PersistQueryClientProvider } from "@tanstack/react-query-persist-client";
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { BrowserRouter } from "react-router-dom";
 import { App } from "./App";
 import { Toaster } from "@/components/ui/sonner";
 import { createQueryClient } from "@/lib/query-client";
+import { onCacheRestored, persistOptions } from "@/lib/query-persist";
 import "./index.css";
 
 const queryClient = createQueryClient();
 
 createRoot(document.getElementById("root")!).render(
   <StrictMode>
-    <QueryClientProvider client={queryClient}>
+    <PersistQueryClientProvider
+      client={queryClient}
+      persistOptions={persistOptions}
+      onSuccess={() => onCacheRestored(queryClient)}
+    >
       <BrowserRouter>
         <App />
         <Toaster
@@ -20,7 +25,7 @@ createRoot(document.getElementById("root")!).render(
           mobileOffset={{ bottom: "calc(4.5rem + env(safe-area-inset-bottom))" }}
         />
       </BrowserRouter>
-    </QueryClientProvider>
+    </PersistQueryClientProvider>
   </StrictMode>,
 );
 

@@ -1,7 +1,13 @@
 import type { TaskDto, TaskScope } from "@lifeos/shared";
 import { PlanTabs } from "./plan-tabs";
-import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { AlertTriangle, Ban, Pencil, RotateCcw, Trash2 } from "lucide-react";
+import {
+  keepPreviousData,
+  useInfiniteQuery,
+  useMutation,
+  useQuery,
+  useQueryClient,
+} from "@tanstack/react-query";
+import { AlertTriangle, Ban, Pencil, Plus, RotateCcw, Trash2 } from "lucide-react";
 import { useCallback, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { EmptyState, ErrorState, PageHeader } from "@/components/shared/page";
@@ -15,6 +21,7 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 import { SelectField } from "@/components/ui/select-field";
 import { Skeleton } from "@/components/ui/skeleton";
 import { toast } from "sonner";
+import { applyOptimistic, mapList } from "@/lib/optimistic";
 import { ConfirmDialog } from "./confirm-dialog";
 import { listGoals } from "@/features/goals/goals-api";
 import { deleteTask, listTasks, restoreTask, transitionTask } from "./planning-api";
@@ -34,6 +41,7 @@ export function TasksPage() {
 
   const q = useInfiniteQuery({
     queryKey: ["tasks", { status, allRepeats }],
+    placeholderData: keepPreviousData,
     initialPageParam: undefined as string | undefined,
     queryFn: ({ pageParam }) =>
       listTasks({
@@ -59,6 +67,31 @@ export function TasksPage() {
   const move = useMutation({
     mutationFn: (v: { id: string; action: "complete" | "reopen" | "cancel" }) =>
       transitionTask(v.id, v.action),
+    // The row changes at once. A finished task also leaves the "overdue" lists; the server confirms afterwards.
+    onMutate: async (v) => {
+      const status: TaskDto["status"] =
+        v.action === "complete" ? "completed" : v.action === "cancel" ? "cancelled" : "todo";
+      const undoAll = await applyOptimistic(qc, ["tasks"], (d) =>
+        mapList<TaskDto>(d, (all) =>
+          all.map((t) =>
+            t.id === v.id ? { ...t, status, overdue: status === "todo" ? t.overdue : false } : t,
+          ),
+        ),
+      );
+      if (status === "todo") return undoAll;
+      const undoOverdue = await Promise.all(
+        [
+          ["tasks", "dashboard-overdue"],
+          ["tasks", "calendar-overdue"],
+        ].map((key) =>
+          applyOptimistic(qc, key, (d) => mapList<TaskDto>(d, (all) => all.filter((t) => t.id !== v.id))),
+        ),
+      );
+      return () => {
+        undoAll();
+        undoOverdue.forEach((u) => u());
+      };
+    },
     onSuccess: (_t, v) => {
       toast.success(
         v.action === "complete"
@@ -67,22 +100,29 @@ export function TasksPage() {
             ? "Task reopened"
             : "Task cancelled",
       );
-      refresh();
     },
-    onError: (e) => toast.error(e instanceof Error ? e.message : "Couldn't update the task"),
+    onError: (e, _v, rollback) => {
+      rollback?.();
+      toast.error(e instanceof Error ? e.message : "Couldn't update the task");
+    },
+    onSettled: refresh,
   });
   const del = useMutation({
     mutationFn: (v: { t: TaskDto; scope?: TaskScope }) => deleteTask(v.t.id, v.scope),
+    // Deleted tasks disappear at once (a repeating series can drop several rows; the refetch shows exactly which).
+    onMutate: (v) =>
+      applyOptimistic(qc, ["tasks"], (d) => mapList<TaskDto>(d, (all) => all.filter((t) => t.id !== v.t.id))),
     onSuccess: (_d, v) => {
       setDeleting(null);
       setUndo(v.t);
       toast.success(`Deleted “${v.t.title}”`);
-      refresh();
     },
-    onError: (e) => {
+    onError: (e, _v, rollback) => {
+      rollback?.();
       setDeleting(null);
       toast.error(e instanceof Error ? e.message : "Couldn't delete the task");
     },
+    onSettled: refresh,
   });
   const restore = useMutation({
     mutationFn: (id: string) => restoreTask(id),
@@ -95,7 +135,15 @@ export function TasksPage() {
   return (
     <>
       <PlanTabs />
-      <PageHeader srOnlyTitle title="Tasks" />
+      <PageHeader
+        srOnlyTitle
+        title="Tasks"
+        actions={
+          <Button variant="raised" onClick={() => setEditing("new")}>
+            <Plus aria-hidden /> New task
+          </Button>
+        }
+      />
       <div className="mb-4 flex flex-wrap items-center gap-x-6 gap-y-2">
         <div className="w-44">
           <SelectField
@@ -142,15 +190,7 @@ export function TasksPage() {
       )}
       {q.isError && <ErrorState error={q.error} onRetry={() => void q.refetch()} />}
       {q.data && items.length === 0 && (
-        <EmptyState
-          title="No tasks yet"
-          description="Add your first task to start planning your day."
-          action={
-            <Button variant="raised" onClick={() => setEditing("new")}>
-              New task
-            </Button>
-          }
-        />
+        <EmptyState title="No tasks yet" description="Add your first task with New task at the top right." />
       )}
       {q.data && items.length > 0 && (
         <ul className="panel divide-y px-4">

@@ -5,7 +5,7 @@ import { cn } from "@/lib/cn";
 import { listRecurring } from "./finance-api";
 
 const TABS = [
-  { to: "/finance", label: "Overview", end: true },
+  { to: "/finance/overview", label: "Overview" },
   { to: "/finance/transactions", label: "Transactions" },
   { to: "/finance/accounts", label: "Accounts" },
   { to: "/finance/recurring", label: "Recurring" },
@@ -28,7 +28,6 @@ export function FinanceLayout() {
           <NavLink
             key={t.to}
             to={t.to}
-            end={t.end}
             ref={(el) => {
               if (el?.getAttribute("aria-current") === "page")
                 el.scrollIntoView?.({ inline: "center", block: "nearest" });

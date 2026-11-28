@@ -4,6 +4,7 @@ import { createContext, useContext, useEffect, type ReactNode } from "react";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ErrorState } from "@/components/shared/page";
 import { api, setCsrfToken } from "@/lib/api";
+import { forgetCachedData } from "@/lib/query-persist";
 
 export const SESSION_KEY = ["auth", "session"] as const;
 
@@ -55,6 +56,7 @@ export function AuthProvider({
     mutationFn: () => api("/auth/logout", { method: "POST" }),
     onSettled: () => {
       setCsrfToken(null);
+      forgetCachedData();
       // Drop everything private, but keep the session query itself: the app is watching it, and deleting
       // it (qc.clear()) would leave the signed-in screens showing with nothing telling them to leave.
       qc.removeQueries({ predicate: (q) => q.queryKey[0] !== SESSION_KEY[0] });

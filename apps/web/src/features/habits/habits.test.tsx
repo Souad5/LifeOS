@@ -113,6 +113,61 @@ describe("HabitsPage", () => {
     });
   });
 
+  it("shows the tick the instant you tap, before the server has answered", async () => {
+    let release!: () => void;
+    const gate = new Promise<void>((r) => (release = r));
+    vi.spyOn(globalThis, "fetch").mockImplementation(async (_u, init) => {
+      if (init?.method === "PUT") {
+        await gate;
+        return json({ date: TODAY, status: "completed", value: null, note: null });
+      }
+      return json([habit()]);
+    });
+    renderPage();
+    const box = await screen.findByRole("checkbox", { name: "Read" });
+    await userEvent.click(box);
+    expect(box).toBeChecked(); // the save is still waiting on the server
+    expect(await screen.findByText("All done for today")).toBeInTheDocument();
+    release();
+  });
+
+  it("takes the tick back if the server refuses it", async () => {
+    let release!: () => void;
+    const gate = new Promise<void>((r) => (release = r));
+    vi.spyOn(globalThis, "fetch").mockImplementation(async (_u, init) => {
+      if (init?.method === "PUT") {
+        await gate;
+        return err("Boom", 500);
+      }
+      return json([habit()]);
+    });
+    renderPage();
+    const box = await screen.findByRole("checkbox", { name: "Read" });
+    await userEvent.click(box);
+    expect(box).toBeChecked();
+    release();
+    await waitFor(() => expect(screen.getByRole("checkbox", { name: "Read" })).not.toBeChecked());
+  });
+
+  it("lets you tap again straight away, without waiting for the first save", async () => {
+    let release!: () => void;
+    const gate = new Promise<void>((r) => (release = r));
+    vi.spyOn(globalThis, "fetch").mockImplementation(async (_u, init) => {
+      if (init?.method === "PUT" || init?.method === "DELETE") {
+        await gate;
+        return json({ date: TODAY, status: "completed", value: null, note: null });
+      }
+      return json([habit()]);
+    });
+    renderPage();
+    const box = await screen.findByRole("checkbox", { name: "Read" });
+    await userEvent.click(box);
+    expect(box).toBeChecked();
+    await userEvent.click(box); // not disabled while the first save is in flight
+    expect(box).not.toBeChecked();
+    release();
+  });
+
   it("shows a done habit ticked, and unticking deletes that check-in", async () => {
     const f = vi
       .spyOn(globalThis, "fetch")
@@ -128,19 +183,20 @@ describe("HabitsPage", () => {
     await waitFor(() => expect(f.mock.calls.some(([, i]) => i?.method === "DELETE")).toBe(true));
   });
 
-  const prayer = (value: number | null) =>
+  // A five-a-day goal that is not a prayer: plain numbered boxes.
+  const sets = (value: number | null) =>
     habit({
-      title: "Prayer",
+      title: "Pushups",
       trackingType: "quantity",
       targetValue: 5,
-      unit: "prayers",
+      unit: "sets",
       todayLog: value === null ? null : { date: TODAY, status: "incomplete", value, note: null },
     });
 
   it("gives a small goal one checkbox per count, ticked up to today's count", async () => {
-    vi.spyOn(globalThis, "fetch").mockResolvedValue(json([prayer(2)]));
+    vi.spyOn(globalThis, "fetch").mockResolvedValue(json([sets(2)]));
     renderPage();
-    const boxes = await screen.findAllByRole("checkbox", { name: /Prayer: \d of 5/ });
+    const boxes = await screen.findAllByRole("checkbox", { name: /Pushups: \d of 5/ });
     expect(boxes).toHaveLength(5);
     expect(boxes.map((b) => b.getAttribute("aria-checked"))).toEqual([
       "true",
@@ -149,7 +205,7 @@ describe("HabitsPage", () => {
       "false",
       "false",
     ]);
-    expect(screen.getByText("2 of 5 prayers today")).toBeInTheDocument();
+    expect(screen.getByText("2 of 5 sets today")).toBeInTheDocument();
   });
 
   it("ticking a later box counts up to it; the last ticked box takes one away; the only one removes the check-in", async () => {
@@ -160,15 +216,15 @@ describe("HabitsPage", () => {
           ? json({ date: TODAY, status: "incomplete", value: 3, note: null })
           : init?.method === "DELETE"
             ? json({ date: TODAY })
-            : json([prayer(2)]),
+            : json([sets(2)]),
       );
     renderPage();
-    await userEvent.click(await screen.findByRole("checkbox", { name: "Prayer: 3 of 5" }));
+    await userEvent.click(await screen.findByRole("checkbox", { name: "Pushups: 3 of 5" }));
     await waitFor(() => {
       const put = f.mock.calls.find(([, i]) => i?.method === "PUT")!;
       expect(JSON.parse(String(put[1]!.body))).toEqual({ value: 3 });
     });
-    await userEvent.click(screen.getByRole("checkbox", { name: "Prayer: 2 of 5" })); // the last ticked one
+    await userEvent.click(screen.getByRole("checkbox", { name: "Pushups: 2 of 5" })); // the last ticked one
     await waitFor(() => {
       const puts = f.mock.calls.filter(([, i]) => i?.method === "PUT");
       expect(JSON.parse(String(puts[1]![1]!.body))).toEqual({ value: 1 });
@@ -179,11 +235,90 @@ describe("HabitsPage", () => {
     const f = vi
       .spyOn(globalThis, "fetch")
       .mockImplementation(async (_u, init) =>
-        init?.method === "DELETE" ? json({ date: TODAY }) : json([prayer(1)]),
+        init?.method === "DELETE" ? json({ date: TODAY }) : json([sets(1)]),
       );
     renderPage();
-    await userEvent.click(await screen.findByRole("checkbox", { name: "Prayer: 1 of 5" }));
+    await userEvent.click(await screen.findByRole("checkbox", { name: "Pushups: 1 of 5" }));
     await waitFor(() => expect(f.mock.calls.some(([, i]) => i?.method === "DELETE")).toBe(true));
+  });
+
+  describe("prayers", () => {
+    const namaz = (value: number | null, note: string | null = null) =>
+      habit({
+        title: "Namaz",
+        trackingType: "quantity",
+        targetValue: 5,
+        unit: "Prayer",
+        todayLog: value === null ? null : { date: TODAY, status: "incomplete", value, note },
+      });
+    const names = ["Fajr", "Dhuhr", "Asr", "Maghrib", "Isha"];
+
+    it("names the five prayers and ticks only the ones that were done", async () => {
+      vi.spyOn(globalThis, "fetch").mockResolvedValue(json([namaz(2, "Fajr,Isha")]));
+      renderPage();
+      for (const n of names) expect(await screen.findByText(n)).toBeInTheDocument();
+      const state = (n: string) =>
+        screen.getByRole("checkbox", { name: `Namaz: ${n}` }).getAttribute("aria-checked");
+      expect(names.map(state)).toEqual(["true", "false", "false", "false", "true"]);
+      expect(screen.getByText("2 of 5 Prayer today")).toBeInTheDocument();
+    });
+
+    it("falls back to the first N prayers when a log has a count but no names", async () => {
+      vi.spyOn(globalThis, "fetch").mockResolvedValue(json([namaz(2)]));
+      renderPage();
+      const state = async (n: string) =>
+        (await screen.findByRole("checkbox", { name: `Namaz: ${n}` })).getAttribute("aria-checked");
+      expect([await state("Fajr"), await state("Dhuhr"), await state("Asr")]).toEqual([
+        "true",
+        "true",
+        "false",
+      ]);
+    });
+
+    it("ticking one prayer saves just that prayer, keeping the others, with the count", async () => {
+      const f = vi
+        .spyOn(globalThis, "fetch")
+        .mockImplementation(async (_u, init) =>
+          init?.method === "PUT"
+            ? json({ date: TODAY, status: "incomplete", value: 2, note: "Fajr,Asr" })
+            : json([namaz(1, "Fajr")]),
+        );
+      renderPage();
+      await userEvent.click(await screen.findByRole("checkbox", { name: "Namaz: Asr" }));
+      await waitFor(() => {
+        const put = f.mock.calls.find(([, i]) => i?.method === "PUT")!;
+        expect(JSON.parse(String(put[1]!.body))).toEqual({ value: 2, note: "Fajr,Asr" });
+      });
+    });
+
+    it("unticking a prayer leaves the rest, and unticking the last one removes the check-in", async () => {
+      const f = vi
+        .spyOn(globalThis, "fetch")
+        .mockImplementation(async (_u, init) =>
+          init?.method === "PUT"
+            ? json({ date: TODAY, status: "incomplete", value: 1, note: "Fajr" })
+            : init?.method === "DELETE"
+              ? json({ date: TODAY })
+              : json([namaz(2, "Fajr,Asr")]),
+        );
+      renderPage();
+      await userEvent.click(await screen.findByRole("checkbox", { name: "Namaz: Asr" }));
+      await waitFor(() => {
+        const put = f.mock.calls.find(([, i]) => i?.method === "PUT")!;
+        expect(JSON.parse(String(put[1]!.body))).toEqual({ value: 1, note: "Fajr" });
+      });
+    });
+
+    it("removes the check-in when the only done prayer is unticked", async () => {
+      const f = vi
+        .spyOn(globalThis, "fetch")
+        .mockImplementation(async (_u, init) =>
+          init?.method === "DELETE" ? json({ date: TODAY }) : json([namaz(1, "Maghrib")]),
+        );
+      renderPage();
+      await userEvent.click(await screen.findByRole("checkbox", { name: "Namaz: Maghrib" }));
+      await waitFor(() => expect(f.mock.calls.some(([, i]) => i?.method === "DELETE")).toBe(true));
+    });
   });
 
   it("treats a goal of 1 as a single checkbox", async () => {
@@ -239,7 +374,7 @@ describe("HabitsPage", () => {
   it("counts a habit as done for the day only when it reaches its goal", async () => {
     vi.spyOn(globalThis, "fetch").mockResolvedValue(
       json([
-        prayer(1),
+        sets(1),
         habit({
           id: "22222222-2222-4222-8222-222222222222",
           title: "Water",

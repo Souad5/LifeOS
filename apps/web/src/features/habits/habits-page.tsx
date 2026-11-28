@@ -14,6 +14,8 @@ import { Progress } from "@/components/ui/progress";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ConfirmDialog } from "@/features/planning/confirm-dialog";
 import { ApiError } from "@/lib/api";
+import { applyOptimistic, mapList, settle } from "@/lib/optimistic";
+import { withLog } from "./habit-log";
 import { HabitForm } from "./habit-form";
 import { deleteHabit, listHabits, logHabit, unlogHabit } from "./habits-api";
 
@@ -46,18 +48,55 @@ const doneValue = (h: HabitDto) => h.targetValue ?? 1;
 const boxGoal = (h: HabitDto) =>
   h.trackingType === "quantity" && h.targetValue && h.targetValue <= 7 ? h.targetValue : 0;
 
+const PRAYERS = ["Fajr", "Dhuhr", "Asr", "Maghrib", "Isha"] as const;
+/** A five-a-day habit named like a prayer gets the five prayers by name, each ticked on its own. */
+const isPrayerHabit = (h: HabitDto) =>
+  boxGoal(h) === PRAYERS.length && /namaz|salah|salat|prayer|নামাজ|সালাত/i.test(`${h.title} ${h.unit ?? ""}`);
+/**
+ * Which prayers are done today. The count lives in the log's value (so "done" works like any counted habit) and
+ * the names in its note. A log with a count but no names (older, or from tapping a past day) counts the first N.
+ */
+function donePrayers(h: HabitDto): Set<string> {
+  if (h.todayLog?.status === "skipped") return new Set();
+  const named = (h.todayLog?.note ?? "")
+    .split(",")
+    .map((n) => n.trim())
+    .filter((n): n is (typeof PRAYERS)[number] => (PRAYERS as readonly string[]).includes(n));
+  if (named.length > 0) return new Set(named);
+  return new Set(PRAYERS.slice(0, Math.min(countToday(h), PRAYERS.length)));
+}
+
 /** Logs or removes a check-in for any day (today by default). */
 function useLogDay(h: HabitDto, date?: string) {
   const qc = useQueryClient();
   const day = date ?? h.recent[h.recent.length - 1]!.date;
-  const refresh = () => void qc.invalidateQueries({ queryKey: ["habits"] });
+  // Optimistic: the tick shows at once; if the server refuses it is put back and an error is shown.
+  const patch = (body: Parameters<typeof logHabit>[2] | null) =>
+    applyOptimistic(qc, ["habits"], (d) =>
+      mapList<HabitDto>(d, (all) => all.map((x) => (x.id === h.id ? withLog(x, day, body) : x))),
+    );
   const log = useMutation({
+    mutationKey: ["habits", "log"],
     mutationFn: (body: Parameters<typeof logHabit>[2]) => logHabit(h.id, day, body),
-    onSuccess: refresh,
-    onError: fail,
+    onMutate: (body) => patch(body),
+    onError: (e, _body, rollback) => {
+      rollback?.();
+      fail(e);
+    },
+    onSettled: () => settle(qc, ["habits", "log"], ["habits"]),
   });
-  const unlog = useMutation({ mutationFn: () => unlogHabit(h.id, day), onSuccess: refresh, onError: fail });
-  return { log, unlog, busy: log.isPending || unlog.isPending };
+  const unlog = useMutation({
+    mutationKey: ["habits", "log"],
+    mutationFn: () => unlogHabit(h.id, day),
+    onMutate: () => patch(null),
+    onError: (e, _v, rollback) => {
+      rollback?.();
+      fail(e);
+    },
+    onSettled: () => settle(qc, ["habits", "log"], ["habits"]),
+  });
+  // Not disabled while saving: a tap is already on screen, and the next tap should work straight away.
+  return { log, unlog, busy: false };
 }
 
 const WEEKDAY = ["S", "M", "T", "W", "T", "F", "S"];
@@ -126,19 +165,21 @@ function WeekStrip({ h }: { h: HabitDto }) {
   );
 }
 
-/** A big, easy-to-hit checkbox (the tap area is 44px; the box itself is 24px). */
+/** A big, easy-to-hit checkbox (the tap area is 40-44px; the box itself is 24px), with an optional name under it. */
 function Tick({
   checked,
   label,
+  caption,
   busy,
   onChange,
 }: {
   checked: boolean;
   label: string;
+  caption?: string;
   busy?: boolean;
   onChange: () => void;
 }) {
-  return (
+  const box = (
     <span className="flex size-10 shrink-0 items-center justify-center sm:size-11 md:size-9">
       <Checkbox
         checked={checked}
@@ -147,6 +188,15 @@ function Tick({
         className="size-6 rounded-md border-2 [&_svg]:size-4"
         onCheckedChange={onChange}
       />
+    </span>
+  );
+  if (!caption) return box;
+  return (
+    <span className="flex cursor-pointer flex-col items-center">
+      {box}
+      <span className={`-mt-1 text-xs ${checked ? "font-medium text-foreground" : "text-muted-foreground"}`}>
+        {caption}
+      </span>
     </span>
   );
 }
@@ -161,7 +211,7 @@ function TodayControl({ h }: { h: HabitDto }) {
     return (
       <div className="flex items-center gap-2">
         <p className="text-sm text-muted-foreground">Skipped today</p>
-        <Button variant="outline" size="sm" loading={unlog.isPending} onClick={() => unlog.mutate()}>
+        <Button variant="outline" size="sm" onClick={() => unlog.mutate()}>
           <Undo2 aria-hidden /> Undo
         </Button>
       </div>
@@ -191,6 +241,35 @@ function TodayControl({ h }: { h: HabitDto }) {
           onChange={() => (count >= 1 ? unlog.mutate() : log.mutate({ value: 1 }))}
         />
       );
+    if (isPrayerHabit(h)) {
+      const done = donePrayers(h);
+      const toggle = (name: string) => {
+        const next = new Set(done);
+        if (!next.delete(name)) next.add(name);
+        if (next.size === 0) return unlog.mutate();
+        log.mutate({ value: next.size, note: PRAYERS.filter((p) => next.has(p)).join(",") });
+      };
+      return (
+        <div>
+          <div className="grid max-w-sm grid-cols-5">
+            {PRAYERS.map((name) => (
+              <label key={name} className="contents">
+                <Tick
+                  checked={done.has(name)}
+                  busy={busy}
+                  label={`${h.title}: ${name}`}
+                  caption={name}
+                  onChange={() => toggle(name)}
+                />
+              </label>
+            ))}
+          </div>
+          <p className="mt-1 text-sm text-muted-foreground tabular-nums" aria-live="polite">
+            {done.size} of {PRAYERS.length} {unitOf(h)} today
+          </p>
+        </div>
+      );
+    }
     if (boxes > 1)
       return (
         <div>
@@ -223,8 +302,6 @@ function TodayControl({ h }: { h: HabitDto }) {
             variant={status === "completed" ? "default" : "outline"}
             size="icon"
             aria-label={`Add one to ${h.title}`}
-            loading={log.isPending}
-            disabled={busy}
             onClick={() => log.mutate({ value: count + 1 })}
           >
             {status === "completed" ? <Check aria-hidden /> : <Plus aria-hidden />}
@@ -396,15 +473,19 @@ export function HabitsPage() {
   const q = useQuery({ queryKey: ["habits"], queryFn: listHabits });
   const del = useMutation({
     mutationFn: (id: string) => deleteHabit(id),
+    // The habit leaves the list at once; it comes back if the server says no.
+    onMutate: (id) =>
+      applyOptimistic(qc, ["habits"], (d) => mapList<HabitDto>(d, (all) => all.filter((x) => x.id !== id))),
     onSuccess: () => {
       setDeleting(null);
       toast.success("Habit deleted");
-      void qc.invalidateQueries({ queryKey: ["habits"] });
     },
-    onError: (e) => {
+    onError: (e, _id, rollback) => {
+      rollback?.();
       setDeleting(null);
       fail(e);
     },
+    onSettled: () => void qc.invalidateQueries({ queryKey: ["habits"] }),
   });
 
   return (

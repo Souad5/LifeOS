@@ -1,5 +1,5 @@
 import type { GoalDto } from "@lifeos/shared";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { CalendarClock, Plus, Settings2, Trash2 } from "lucide-react";
 import { useCallback, useState } from "react";
 import { toast } from "sonner";
@@ -39,7 +39,11 @@ export function GoalsPage() {
   const [managingId, setManagingId] = useState<string | null>(null);
   const [deleting, setDeleting] = useState<GoalDto | null>(null);
 
-  const q = useQuery({ queryKey: ["goals", { status }], queryFn: () => listGoals(status) });
+  const q = useQuery({
+    queryKey: ["goals", { status }],
+    queryFn: () => listGoals(status),
+    placeholderData: keepPreviousData,
+  });
   const managing = q.data?.items.find((g) => g.id === managingId) ?? null;
 
   const del = useMutation({

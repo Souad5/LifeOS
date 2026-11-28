@@ -1,9 +1,9 @@
 import { formatMoney, type TransactionDto } from "@lifeos/shared";
-import { useInfiniteQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { keepPreviousData, useInfiniteQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { Pencil, Plus, Tags, Trash2 } from "lucide-react";
 import { useCallback, useState } from "react";
 import { toast } from "sonner";
-import { EmptyState, ErrorState } from "@/components/shared/page";
+import { EmptyState, ErrorState, PageActions } from "@/components/shared/page";
 import { Button } from "@/components/ui/button";
 import { useOpenNew } from "@/hooks/use-open-new";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -16,6 +16,7 @@ import { RowMenu, type RowAction } from "@/components/shared/row-menu";
 import { ConfirmDialog } from "@/features/planning/confirm-dialog";
 import { useAuthOptional } from "@/features/auth/auth-context";
 import { ApiError } from "@/lib/api";
+import { applyOptimistic, mapList } from "@/lib/optimistic";
 import { startOfDay, todayIn } from "@/lib/tz";
 import { CategoriesManager } from "./categories-dialog";
 import { deleteTransaction, deleteTransfer, listTransactions } from "./finance-api";
@@ -91,6 +92,7 @@ export function TransactionsPage() {
   const range = month === "all" ? {} : monthBounds(month, tz);
   const q = useInfiniteQuery({
     queryKey: ["finance", "transactions", { accountId, type, month }],
+    placeholderData: keepPreviousData,
     initialPageParam: undefined as string | undefined,
     queryFn: ({ pageParam }) =>
       listTransactions({
@@ -108,15 +110,24 @@ export function TransactionsPage() {
   const del = useMutation({
     mutationFn: (t: TransactionDto) =>
       t.transferGroupId ? deleteTransfer(t.transferGroupId) : deleteTransaction(t.id),
+    // The row (both halves of a transfer) leaves the list at once; it returns if the server says no.
+    onMutate: (t) =>
+      applyOptimistic(qc, ["finance", "transactions"], (d) =>
+        mapList<TransactionDto>(d, (all) =>
+          all.filter((x) => (t.transferGroupId ? x.transferGroupId !== t.transferGroupId : x.id !== t.id)),
+        ),
+      ),
     onSuccess: () => {
       setDeleting(null);
       toast.success("Deleted");
-      void qc.invalidateQueries({ queryKey: ["finance"] });
     },
-    onError: (e) => {
+    onError: (e, _t, rollback) => {
+      rollback?.();
       setDeleting(null);
       toast.error(e instanceof ApiError ? e.message : "Couldn't delete");
     },
+    // Balances, budgets and summaries change too, so refresh all of finance from the server.
+    onSettled: () => void qc.invalidateQueries({ queryKey: ["finance"] }),
   });
 
   const label = (t: TransactionDto) => {
@@ -218,21 +229,19 @@ export function TransactionsPage() {
 
   return (
     <div className="space-y-4">
-      <div className="flex flex-wrap items-center justify-end gap-2">
-        <div className="flex flex-wrap justify-end gap-2">
-          <Button variant="outline" onClick={() => setCats(true)}>
-            <Tags aria-hidden /> Categories
-          </Button>
-          <Button
-            variant="raised"
-            onClick={() => setForm("new")}
-            disabled={!accounts.data || accounts.data.length === 0}
-            title={accounts.data?.length === 0 ? "Add an account first" : undefined}
-          >
-            <Plus aria-hidden /> Add transaction
-          </Button>
-        </div>
-      </div>
+      <PageActions>
+        <Button variant="outline" aria-label="Categories" onClick={() => setCats(true)}>
+          <Tags aria-hidden /> <span className="hidden sm:inline">Categories</span>
+        </Button>
+        <Button
+          variant="raised"
+          onClick={() => setForm("new")}
+          disabled={!accounts.data || accounts.data.length === 0}
+          title={accounts.data?.length === 0 ? "Add an account first" : undefined}
+        >
+          <Plus aria-hidden /> Add transaction
+        </Button>
+      </PageActions>
       {(rows.length > 0 || activeFilters > 0 || search !== "") && (
         <TableToolbar
           search={search}

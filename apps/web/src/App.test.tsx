@@ -44,6 +44,8 @@ function mockApi(session: unknown) {
     }
     if (url.includes("/calendar")) return json({ range: {}, events: [], tasks: [] });
     if (url.includes("/finance/summary")) return json({ transactionCount: 0, budgets: [] });
+    if (url.includes("/finance/transactions")) return json({ items: [], nextCursor: null });
+    if (/\/finance\/(accounts|categories|recurring|debts)/.test(url)) return json([]);
     if (url.includes("/habits")) return json([]);
     if (url.includes("/goals")) return json({ items: [], nextCursor: null });
     if (url.includes("/tasks") || url.includes("/projects")) return json({ items: [], nextCursor: null });
@@ -189,6 +191,23 @@ describe("sidebar", () => {
     const tabs = await screen.findByRole("navigation", { name: "Tasks and projects" });
     expect(within(tabs).getByRole("link", { name: "Tasks" })).toHaveAttribute("href", "/tasks");
     expect(within(tabs).getByRole("link", { name: "Projects" })).toHaveAttribute("aria-current", "page");
+  });
+});
+
+describe("finance", () => {
+  it("opens on Transactions, with that tab selected, and Overview has its own address", async () => {
+    mockApi(authed);
+    renderAt("/finance");
+    // Looked up fresh each time: the page settles a moment after the redirect.
+    const tab = async (name: string) =>
+      within(await screen.findByRole("navigation", { name: "Finance sections" })).findByRole("link", {
+        name,
+      });
+    await waitFor(() => expect(where()).toBe("/finance/transactions"));
+    await waitFor(async () => expect(await tab("Transactions")).toHaveAttribute("aria-current", "page"));
+    await userEvent.click(await tab("Overview"));
+    await waitFor(() => expect(where()).toBe("/finance/overview"));
+    await waitFor(async () => expect(await tab("Overview")).toHaveAttribute("aria-current", "page"));
   });
 });
 

@@ -14,6 +14,10 @@ export function createQueryClient(): QueryClient {
     defaultOptions: {
       queries: {
         refetchOnWindowFocus: false,
+        // Data under 30 seconds old is used as is when you move between pages; older data is shown at once and
+        // refreshed in the background. It is kept in memory long enough to be remembered on this device.
+        staleTime: 30_000,
+        gcTime: 1000 * 60 * 60 * 24 * 7,
         // A 401 won't fix itself by retrying; everything else gets one retry.
         retry: (count, e) => !(e instanceof ApiError && e.status === 401) && count < 1,
       },

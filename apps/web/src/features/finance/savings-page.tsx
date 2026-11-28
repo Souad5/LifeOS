@@ -3,7 +3,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { PiggyBank, Plus, Trash2 } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
-import { EmptyState, ErrorState } from "@/components/shared/page";
+import { EmptyState, ErrorState, PageActions } from "@/components/shared/page";
 import { Button } from "@/components/ui/button";
 import { RowMenu } from "@/components/shared/row-menu";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -138,14 +138,14 @@ export function SavingsPage() {
   });
   return (
     <div className="space-y-4">
-      <div className="flex items-center justify-between gap-2">
-        <p className="text-sm text-muted-foreground">
-          Saved is what you record as contributed. It is never worked out from income minus expenses.
-        </p>
+      <PageActions>
         <Button variant="raised" onClick={() => setCreating(true)}>
           <Plus aria-hidden /> New savings goal
         </Button>
-      </div>
+      </PageActions>
+      <p className="text-sm text-muted-foreground">
+        Saved is what you record as contributed. It is never worked out from income minus expenses.
+      </p>
       {q.isPending && <Skeleton className="h-24" />}
       {q.isError && <ErrorState error={q.error} onRetry={() => void q.refetch()} />}
       {q.data && q.data.length === 0 && (

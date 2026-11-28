@@ -1,8 +1,16 @@
-import type { ReactNode } from "react";
+import { useLayoutEffect, useState, type ReactNode } from "react";
+import { createPortal } from "react-dom";
 import { Button } from "@/components/ui/button";
 import { Alert } from "@/components/ui/feedback";
 import { ApiError } from "@/lib/api";
 
+/** The id of the header's actions area, so tab pages inside a shared header can put their buttons there. */
+const ACTIONS_SLOT = "page-actions";
+
+/**
+ * The top of a page: title on the left, action buttons on the right, description underneath. On a narrow screen the
+ * buttons drop to their own line if they don't fit, still on the right.
+ */
 export function PageHeader({
   title,
   description,
@@ -16,13 +24,37 @@ export function PageHeader({
   srOnlyTitle?: boolean;
 }) {
   return (
-    <header className="mb-5 flex flex-wrap items-center justify-between gap-3">
-      <div>
-        <h1 className={srOnlyTitle ? "sr-only" : "text-xl font-semibold tracking-tight"}>{title}</h1>
-        {description && <p className="mt-0.5 max-w-prose text-sm text-muted-foreground">{description}</p>}
+    <header className="mb-5 flex flex-wrap items-center gap-x-3 gap-y-2">
+      <h1
+        className={srOnlyTitle ? "sr-only" : "min-w-0 flex-1 basis-24 text-xl font-semibold tracking-tight"}
+      >
+        {title}
+      </h1>
+      <div id={ACTIONS_SLOT} className="ml-auto flex shrink-0 flex-wrap justify-end gap-2 empty:hidden">
+        {actions}
       </div>
-      {actions && <div className="flex gap-2">{actions}</div>}
+      {description && (
+        <div className="basis-full">
+          <p className="max-w-prose text-sm text-muted-foreground">{description}</p>
+        </div>
+      )}
     </header>
+  );
+}
+
+/**
+ * Puts a page's action buttons in the header's top-right area. Use it on pages that sit under a header they don't
+ * own (the Finance tabs). If there is no header (a page rendered on its own), the buttons simply render in place.
+ */
+export function PageActions({ children }: { children: ReactNode }) {
+  const [slot, setSlot] = useState<HTMLElement | null>(() => document.getElementById(ACTIONS_SLOT));
+  useLayoutEffect(() => {
+    setSlot(document.getElementById(ACTIONS_SLOT));
+  }, []);
+  return slot ? (
+    createPortal(children, slot)
+  ) : (
+    <div className="flex flex-wrap justify-end gap-2">{children}</div>
   );
 }
 

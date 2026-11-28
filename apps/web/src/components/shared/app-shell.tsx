@@ -1,8 +1,10 @@
+import { useQueryClient } from "@tanstack/react-query";
 import { Suspense, useEffect } from "react";
 import { Outlet } from "react-router-dom";
 import { Skeleton } from "@/components/ui/skeleton";
 import { SidebarInset, SidebarProvider, useSidebar } from "@/components/ui/sidebar";
 import { AppSidebar } from "./app-sidebar";
+import { warmUpData, whenIdle } from "@/lib/warm-up";
 import { BottomTabBar } from "./bottom-tab-bar";
 import { Navbar } from "./navbar";
 
@@ -26,6 +28,8 @@ function FitSidebarToScreen() {
 
 /** Signed-in layout: collapsible sidebar + top navbar + page content. */
 export function AppShell() {
+  const qc = useQueryClient();
+  useEffect(() => whenIdle(() => warmUpData(qc)), [qc]);
   return (
     <SidebarProvider defaultOpen={window.matchMedia?.(WIDE).matches ?? true}>
       <FitSidebarToScreen />

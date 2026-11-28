@@ -3,7 +3,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { CalendarClock, Pause, Play, Plus, SkipForward, Trash2 } from "lucide-react";
 import { useRef, useState } from "react";
 import { toast } from "sonner";
-import { EmptyState, ErrorState } from "@/components/shared/page";
+import { EmptyState, ErrorState, PageActions } from "@/components/shared/page";
 import { RowMenu } from "@/components/shared/row-menu";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -280,11 +280,7 @@ export function RecurringPage() {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <p className="max-w-xl text-sm text-muted-foreground">
-          Monthly rent, bills and salary. Nothing is recorded by itself: when one is due, confirm the amount
-          and it becomes a normal transaction.
-        </p>
+      <PageActions>
         <Button
           variant="raised"
           onClick={() => setCreating(true)}
@@ -292,7 +288,11 @@ export function RecurringPage() {
         >
           <Plus aria-hidden /> New monthly item
         </Button>
-      </div>
+      </PageActions>
+      <p className="max-w-xl text-sm text-muted-foreground">
+        Monthly rent, bills and salary. Nothing is recorded by itself: when one is due, confirm the amount and
+        it becomes a normal transaction.
+      </p>
 
       {q.isPending && <Skeleton className="h-24" />}
       {q.isError && <ErrorState error={q.error} onRetry={() => void q.refetch()} />}

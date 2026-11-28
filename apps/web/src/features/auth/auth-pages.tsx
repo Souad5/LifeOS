@@ -39,6 +39,8 @@ export function LoginPage() {
     onSuccess: (_d, v) => {
       // Only after a successful sign-in, and only the email.
       setRememberedEmail(remember ? v.email : null);
+      // Never show what a previous sign-in left remembered on this device.
+      qc.removeQueries({ predicate: (q) => q.queryKey[0] !== "auth" });
       return qc.invalidateQueries({ queryKey: SESSION_KEY });
     },
     onError: (e) => {

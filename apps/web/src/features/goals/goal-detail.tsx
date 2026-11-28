@@ -8,6 +8,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/field";
 import { Label } from "@/components/ui/label";
 import { ApiError } from "@/lib/api";
+import { applyOptimistic, mapList, settle } from "@/lib/optimistic";
 import { addMilestone, deleteMilestone, updateGoal, updateMilestone } from "./goals-api";
 
 const fail = (e: unknown) => toast.error(e instanceof ApiError ? e.message : "Something went wrong");
@@ -30,10 +31,30 @@ export function GoalDetail({ goal }: { goal: GoalDto }) {
     onError: fail,
   });
   const toggle = useMutation({
+    mutationKey: ["goals", "milestone"],
     mutationFn: (v: { id: string; done: boolean }) =>
       updateMilestone(goal.id, v.id, { status: v.done ? "completed" : "open" }),
-    onSuccess: refresh,
-    onError: fail,
+    // The milestone ticks at once; the goal's progress figure follows from the server a moment later.
+    onMutate: (v) =>
+      applyOptimistic(qc, ["goals"], (d) =>
+        mapList<GoalDto>(d, (all) =>
+          all.map((g) =>
+            g.id === goal.id
+              ? {
+                  ...g,
+                  milestones: g.milestones.map((m) =>
+                    m.id === v.id ? { ...m, status: v.done ? "completed" : "open" } : m,
+                  ),
+                }
+              : g,
+          ),
+        ),
+      ),
+    onError: (e, _v, rollback) => {
+      rollback?.();
+      fail(e);
+    },
+    onSettled: () => settle(qc, ["goals", "milestone"], ["goals"]),
   });
   const remove = useMutation({
     mutationFn: (id: string) => deleteMilestone(goal.id, id),

@@ -271,7 +271,7 @@ export function DashboardPage() {
           </Widget>
           <Widget
             title="Money this month"
-            to="/finance"
+            to="/finance/overview"
             linkLabel="Finance"
             state={moneyQ}
             empty={{

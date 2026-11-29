@@ -66,10 +66,15 @@ export const deleteTransfer = (groupId: string) =>
   api<{ id: string }>(`/finance/transfers/${groupId}`, { method: "DELETE" });
 
 export const listBudgets = (month: string) => api<BudgetLineDto[]>(`/finance/budgets${qs({ month })}`);
-export const setBudget = (body: { month: string; categoryId: string; limitMinor: number }) =>
-  api("/finance/budgets", { method: "PUT", body });
-export const removeBudget = (month: string, categoryId: string) =>
-  api(`/finance/budgets${qs({ month, categoryId })}`, { method: "DELETE" });
+export const setBudget = (body: {
+  month: string;
+  categoryId: string;
+  limitMinor: number;
+  repeats?: boolean;
+}) => api("/finance/budgets", { method: "PUT", body });
+/** `scope: "repeat"` only ends the repeating from `month`; the default removes the budget from `month` on. */
+export const removeBudget = (month: string, categoryId: string, scope?: "budget" | "repeat") =>
+  api(`/finance/budgets${qs({ month, categoryId, scope })}`, { method: "DELETE" });
 
 export const listDebts = () => api<DebtDto[]>("/finance/debts");
 export const createDebt = (body: CreateDebtInput) => api<DebtDto>("/finance/debts", { method: "POST", body });

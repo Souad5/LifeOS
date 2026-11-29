@@ -163,43 +163,46 @@ function Categories({ r }: { r: ReportsDto }) {
   ];
   const total = slices.reduce((s, c) => s + c.value, 0);
   return (
-    <div className="grid items-center gap-4 sm:grid-cols-[11rem_1fr]">
-      <div className="mx-auto h-44 w-44" role="img" aria-label="Donut chart of spending by category">
-        <ResponsiveContainer width="100%" height="100%">
-          <PieChart>
-            <Pie
-              data={slices}
-              dataKey="value"
-              nameKey="name"
-              innerRadius={48}
-              outerRadius={80}
-              paddingAngle={2}
-              stroke="none"
-            >
-              {slices.map((s, i) => (
-                <Cell key={s.name} fill={SLICES[i % SLICES.length]} />
-              ))}
-            </Pie>
-            <Tooltip contentStyle={tooltipStyle} formatter={(v: number, n: string) => [taka(v), n]} />
-          </PieChart>
-        </ResponsiveContainer>
+    // Donut beside the legend when the card is wide enough, above it when it isn't (the card is half the page on desktop).
+    <div className="@container">
+      <div className="grid items-center gap-4 @md:grid-cols-[11rem_minmax(0,1fr)]">
+        <div className="mx-auto h-44 w-44" role="img" aria-label="Donut chart of spending by category">
+          <ResponsiveContainer width="100%" height="100%">
+            <PieChart>
+              <Pie
+                data={slices}
+                dataKey="value"
+                nameKey="name"
+                innerRadius={48}
+                outerRadius={80}
+                paddingAngle={2}
+                stroke="none"
+              >
+                {slices.map((s, i) => (
+                  <Cell key={s.name} fill={SLICES[i % SLICES.length]} />
+                ))}
+              </Pie>
+              <Tooltip contentStyle={tooltipStyle} formatter={(v: number, n: string) => [taka(v), n]} />
+            </PieChart>
+          </ResponsiveContainer>
+        </div>
+        <ul className="space-y-2">
+          {slices.map((s, i) => (
+            <li key={s.name} className="flex items-center gap-2 text-sm">
+              <span
+                aria-hidden
+                className="size-2.5 shrink-0 rounded-full"
+                style={{ background: SLICES[i % SLICES.length] }}
+              />
+              <span className="min-w-0 flex-1 truncate">{s.name}</span>
+              <span className="shrink-0 tabular-nums">{taka(s.value)}</span>
+              <span className="w-9 shrink-0 text-right text-xs text-muted-foreground tabular-nums">
+                {total > 0 ? Math.round((s.value / total) * 100) : 0}%
+              </span>
+            </li>
+          ))}
+        </ul>
       </div>
-      <ul className="space-y-2">
-        {slices.map((s, i) => (
-          <li key={s.name} className="flex items-center gap-2 text-sm">
-            <span
-              aria-hidden
-              className="size-2.5 shrink-0 rounded-full"
-              style={{ background: SLICES[i % SLICES.length] }}
-            />
-            <span className="min-w-0 flex-1 truncate">{s.name}</span>
-            <span className="tabular-nums">{taka(s.value)}</span>
-            <span className="w-9 text-right text-xs text-muted-foreground tabular-nums">
-              {total > 0 ? Math.round((s.value / total) * 100) : 0}%
-            </span>
-          </li>
-        ))}
-      </ul>
     </div>
   );
 }

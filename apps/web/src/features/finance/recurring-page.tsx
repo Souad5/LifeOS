@@ -298,6 +298,7 @@ export function RecurringPage() {
       {q.isError && <ErrorState error={q.error} onRetry={() => void q.refetch()} />}
       {q.data && q.data.length === 0 && (
         <EmptyState
+          icon={CalendarClock}
           title="No monthly items yet"
           description="Add rent, utilities, subscriptions or your salary once, and confirm them each month."
         />
@@ -305,7 +306,7 @@ export function RecurringPage() {
 
       {due.length > 0 && (
         <section aria-label="Due now">
-          <h2 className="flex items-center gap-2 text-sm font-semibold">
+          <h2 className="mb-2 flex items-center gap-2 text-sm font-semibold">
             <CalendarClock className="size-4" aria-hidden /> Due now
           </h2>
           <ul className="panel divide-y px-4">
@@ -318,7 +319,7 @@ export function RecurringPage() {
 
       {rest.length > 0 && (
         <section aria-label="Upcoming">
-          <h2 className="text-sm font-semibold">Upcoming and paused</h2>
+          <h2 className="mb-2 text-sm font-semibold">Upcoming and paused</h2>
           <ul className="panel divide-y px-4">
             {rest.map((r) => (
               <li key={r.id} className="flex items-center gap-3 py-3">

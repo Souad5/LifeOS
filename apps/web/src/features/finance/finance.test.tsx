@@ -1,5 +1,6 @@
 import type {
   AccountDto,
+  BudgetLineDto,
   DebtDto,
   FinanceCategoryDto,
   FinanceSummaryDto,
@@ -18,7 +19,10 @@ import { OverviewPage } from "./overview-page";
 import { SavingsPage } from "./savings-page";
 import { TransactionsPage } from "./transactions-page";
 
-afterEach(() => vi.restoreAllMocks());
+afterEach(() => {
+  vi.useRealTimers();
+  vi.restoreAllMocks();
+});
 const json = (data: unknown, status = 200) => new Response(JSON.stringify({ data }), { status });
 const err = (code: string, message: string, status: number, fields?: Record<string, string>) =>
   new Response(JSON.stringify({ error: { code, message, fields, requestId: "r" } }), { status });
@@ -96,6 +100,32 @@ const pick = async (dialog: HTMLElement, label: string, option: string | RegExp)
   await userEvent.click(await screen.findByRole("option", { name: option }));
 };
 
+describe("OverviewPage: monthly or all time", () => {
+  it("can show every month together, without the monthly budgets, and go back to this month", async () => {
+    const f = route({
+      "/finance/summary": () =>
+        json(
+          summary({
+            incomeMinor: 100000,
+            expensesMinor: 50000,
+            netCashFlowMinor: 50000,
+            transactionCount: 3,
+          }),
+        ),
+    });
+    wrap(<OverviewPage />);
+    expect(await screen.findByRole("region", { name: "Budgets" })).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Show all time" }));
+    await waitFor(() =>
+      expect(f.mock.calls.some(([u]) => String(u).includes("/finance/summary?month=all"))).toBe(true),
+    );
+    expect(await screen.findByText("All time")).toBeInTheDocument();
+    expect(screen.queryByRole("region", { name: "Budgets" })).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Back to this month" }));
+    expect(await screen.findByRole("button", { name: "Previous month" })).toBeInTheDocument();
+  });
+});
+
 describe("OverviewPage", () => {
   it("shows income, expenses, net cash flow and net worth in taka from the API's paisa", async () => {
     route({ "/finance/summary": () => json(summary()) });
@@ -144,6 +174,8 @@ describe("OverviewPage", () => {
       spentMinor: spent,
       remainingMinor: 10000 - spent,
       percentUsed: spent / 10000,
+      repeats: false,
+      fromMonth: "2026-11",
       state,
     });
     route({
@@ -174,6 +206,8 @@ describe("OverviewPage", () => {
                 spentMinor: 10000,
                 remainingMinor: 0,
                 percentUsed: 1,
+                repeats: false,
+                fromMonth: "2026-11",
                 state: "over",
               },
             ],
@@ -436,21 +470,28 @@ describe("TransactionsPage: long lists and month filter", () => {
     expect(f).toHaveBeenCalled();
   });
 
-  it("filters by month using that month's start and end in the user's time zone", async () => {
+  it("shows one month at a time, using that month's start and end in the user's time zone", async () => {
     const f = route({
       "/finance/accounts": () => json([CASH]),
       "/finance/categories": () => json([FOOD]),
       "/finance/transactions": () => json({ items: [tx(1)], nextCursor: null }),
     });
+    const txUrls = () =>
+      f.mock.calls.map(([u]) => String(u)).filter((u) => u.includes("/finance/transactions"));
     wrap(<TransactionsPage />);
     await screen.findByText("Item 1");
-    await userEvent.click(screen.getByRole("combobox", { name: "Filter by month" }));
-    const options = await screen.findAllByRole("option");
-    await userEvent.click(options[1]!); // first real month after "All time"
+    // Opens on the current month: the request is bounded by from/to.
+    expect(txUrls().some((u) => u.includes("from=") && u.includes("to="))).toBe(true);
+    const before = txUrls().length;
+    await userEvent.click(screen.getByRole("button", { name: "Previous month" }));
+    await waitFor(() => expect(txUrls().length).toBeGreaterThan(before));
+    // "Show all time" drops the bounds.
+    await userEvent.click(screen.getByRole("button", { name: "Show all time" }));
     await waitFor(() => {
-      const urls = f.mock.calls.map(([u]) => String(u));
-      expect(urls.some((u) => u.includes("from=") && u.includes("to="))).toBe(true);
+      const last = txUrls().at(-1)!;
+      expect(last.includes("from=") || last.includes("to=")).toBe(false);
     });
+    expect(screen.getByRole("button", { name: "Back to this month" })).toBeInTheDocument();
   });
 });
 
@@ -514,12 +555,200 @@ describe("BudgetsPage", () => {
       "PUT /finance/budgets": () => json({}),
     });
     wrap(<BudgetsPage />);
-    const input = await screen.findByLabelText("Food budget (৳)");
-    await userEvent.type(input, "5,000");
+    await userEvent.click(await screen.findByRole("button", { name: "Set Food budget" }));
+    await userEvent.type(screen.getByLabelText("Food budget (৳)"), "5,000");
     await userEvent.click(screen.getByRole("button", { name: "Save Food budget" }));
     await waitFor(() => {
       const put = f.mock.calls.find(([, i]) => i?.method === "PUT")!;
-      expect(JSON.parse(String(put[1]!.body))).toMatchObject({ categoryId: FOOD.id, limitMinor: 500000 });
+      expect(JSON.parse(String(put[1]!.body))).toMatchObject({
+        categoryId: FOOD.id,
+        limitMinor: 500000,
+        repeats: false,
+      });
+    });
+  });
+
+  it("can keep the same budget for every month from this one on", async () => {
+    const f = route({
+      "/finance/categories": () => json([FOOD]),
+      "/finance/budgets": () => json([]),
+      "PUT /finance/budgets": () => json({}),
+    });
+    wrap(<BudgetsPage />);
+    await userEvent.click(await screen.findByRole("button", { name: "Set Food budget" }));
+    await userEvent.type(screen.getByLabelText("Food budget (৳)"), "5,000");
+    await userEvent.click(screen.getByRole("checkbox", { name: "Repeat every month" }));
+    await userEvent.click(screen.getByRole("button", { name: "Save Food budget" }));
+    await waitFor(() => {
+      const put = f.mock.calls.find(([, i]) => i?.method === "PUT")!;
+      expect(JSON.parse(String(put[1]!.body))).toMatchObject({ limitMinor: 500000, repeats: true });
+    });
+  });
+
+  it("shows a saved budget with icon actions, and Edit opens the amount for Save", async () => {
+    const f = route({
+      "/finance/categories": () => json([FOOD]),
+      "/finance/budgets": () =>
+        json([
+          {
+            categoryId: FOOD.id,
+            limitMinor: 500000,
+            spentMinor: 0,
+            remainingMinor: 500000,
+            percentUsed: 0,
+            repeats: false,
+            fromMonth: "2026-11",
+            state: "ok",
+          },
+        ]),
+      "PUT /finance/budgets": () => json({}),
+    });
+    wrap(<BudgetsPage />);
+    // A saved budget shows its figures; the amount field only appears after Edit.
+    expect(
+      await screen.findByRole("button", { name: "Food budget ৳5,000.00, click to change" }),
+    ).toBeInTheDocument();
+    expect(screen.queryByLabelText("Food budget (৳)")).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Save Food budget" })).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Edit Food budget" }));
+    const input = screen.getByLabelText("Food budget (৳)");
+    expect(input).toHaveValue("5000.00");
+    await userEvent.clear(input);
+    await userEvent.type(input, "6,000");
+    await userEvent.click(screen.getByRole("button", { name: "Save Food budget" }));
+    await waitFor(() => {
+      const put = f.mock.calls.find(([, i]) => i?.method === "PUT")!;
+      expect(JSON.parse(String(put[1]!.body))).toMatchObject({ limitMinor: 600000 });
+    });
+  });
+
+  it("Cancel discards an edit and closes the amount field", async () => {
+    route({
+      "/finance/categories": () => json([FOOD]),
+      "/finance/budgets": () =>
+        json([
+          {
+            categoryId: FOOD.id,
+            limitMinor: 500000,
+            spentMinor: 0,
+            remainingMinor: 500000,
+            percentUsed: 0,
+            repeats: false,
+            fromMonth: "2026-11",
+            state: "ok",
+          },
+        ]),
+    });
+    wrap(<BudgetsPage />);
+    await userEvent.click(await screen.findByRole("button", { name: "Edit Food budget" }));
+    const input = screen.getByLabelText("Food budget (৳)");
+    await userEvent.clear(input);
+    await userEvent.type(input, "1");
+    await userEvent.click(screen.getByRole("button", { name: "Cancel editing Food budget" }));
+    expect(screen.queryByLabelText("Food budget (৳)")).not.toBeInTheDocument();
+    // Opening it again shows the saved amount, not the discarded edit.
+    await userEvent.click(screen.getByRole("button", { name: "Edit Food budget" }));
+    expect(screen.getByLabelText("Food budget (৳)")).toHaveValue("5000.00");
+  });
+
+  it("shows a carried-over repeating budget as ticked, says where it started, and offers to stop it", async () => {
+    const f = route({
+      "/finance/categories": () => json([FOOD]),
+      "/finance/budgets": () =>
+        json([
+          {
+            categoryId: FOOD.id,
+            limitMinor: 500000,
+            spentMinor: 0,
+            remainingMinor: 500000,
+            percentUsed: 0,
+            repeats: true,
+            fromMonth: "2020-01",
+            state: "ok",
+          },
+        ]),
+      "DELETE /finance/budgets": () => json({}),
+    });
+    wrap(<BudgetsPage />);
+    const toggle = await screen.findByRole("switch", { name: "Food budget repeats every month" });
+    expect(toggle).toBeChecked();
+    expect(screen.getByText(/Carried over from January 2020/)).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Remove Food budget" }));
+    await waitFor(() => expect(f.mock.calls.some(([, i]) => i?.method === "DELETE")).toBe(true));
+  });
+
+  it("turning 'Every month' off keeps this month's budget and ends the repeating from next month", async () => {
+    const f = route({
+      "/finance/categories": () => json([FOOD]),
+      "/finance/budgets": () =>
+        json([
+          {
+            categoryId: FOOD.id,
+            limitMinor: 500000,
+            spentMinor: 0,
+            remainingMinor: 500000,
+            percentUsed: 0,
+            repeats: true,
+            fromMonth: "2020-01",
+            state: "ok",
+          },
+        ]),
+      "PUT /finance/budgets": () => json({}),
+      "DELETE /finance/budgets": () => json({}),
+    });
+    wrap(<BudgetsPage />);
+    await userEvent.click(await screen.findByRole("switch", { name: "Food budget repeats every month" }));
+    await waitFor(() => {
+      const del = f.mock.calls.find(([, i]) => i?.method === "DELETE");
+      expect(del).toBeDefined();
+      expect(String(del![0])).toContain("scope=repeat");
+    });
+    const put = f.mock.calls.find(([, i]) => i?.method === "PUT")!;
+    expect(JSON.parse(String(put[1]!.body))).toMatchObject({ limitMinor: 500000, repeats: false });
+  });
+
+  it("summarises what needs attention, and copies last month's budgets into months that lack them", async () => {
+    const line = (over: Partial<BudgetLineDto>): BudgetLineDto => ({
+      categoryId: FOOD.id,
+      limitMinor: 10000,
+      spentMinor: 12000,
+      remainingMinor: -2000,
+      percentUsed: 1.2,
+      repeats: false,
+      fromMonth: "2026-11",
+      state: "over",
+      ...over,
+    });
+    const f = route({
+      "/finance/categories": () => json([FOOD, { id: "d1", name: "Fun", kind: "expense" }]),
+      "/finance/budgets?month=2026-11": () => json([line({})]),
+      "/finance/budgets?month=2026-10": () =>
+        json([
+          line({ fromMonth: "2026-10" }),
+          line({ categoryId: "d1", state: "ok", spentMinor: 0, remainingMinor: 10000, percentUsed: 0 }),
+        ]),
+      "PUT /finance/budgets": () => json({}),
+    });
+    // The page opens on the current month; pin the clock's date so "last month" is October 2026.
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2026-11-15T06:00:00.000Z"));
+    wrap(<BudgetsPage />);
+    expect(await screen.findByText("1 over budget")).toBeInTheDocument();
+    // Ring, overspend and pace: over budget there is no daily allowance, only the days left (15 Nov of 30).
+    expect(screen.getByRole("progressbar", { name: "All budgets used" })).toHaveAttribute("aria-valuenow", "100");
+    expect(screen.getByText("Over by")).toBeInTheDocument();
+    expect(screen.getByText(/16 days left this month/)).toBeInTheDocument();
+    expect(screen.getAllByTestId("pace-marker").length).toBeGreaterThan(0);
+    // Food already has a budget this month; only Fun is copied.
+    await userEvent.click(await screen.findByRole("button", { name: /Copy from October 2026/ }));
+    await waitFor(() => {
+      const puts = f.mock.calls.filter(([, i]) => i?.method === "PUT");
+      expect(puts).toHaveLength(1);
+      expect(JSON.parse(String(puts[0]![1]!.body))).toMatchObject({
+        categoryId: "d1",
+        month: "2026-11",
+        repeats: false,
+      });
     });
   });
 });

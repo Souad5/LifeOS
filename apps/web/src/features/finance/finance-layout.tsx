@@ -1,6 +1,8 @@
 import { useQuery } from "@tanstack/react-query";
+import { Suspense } from "react";
 import { NavLink, Outlet } from "react-router-dom";
 import { PageHeader } from "@/components/shared/page";
+import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/cn";
 import { listRecurring } from "./finance-api";
 
@@ -51,7 +53,17 @@ export function FinanceLayout() {
           </NavLink>
         ))}
       </nav>
-      <Outlet />
+      {/* Only the section below the tabs waits for its code, so the title and tabs never blink away. */}
+      <Suspense
+        fallback={
+          <div className="space-y-3" role="status" aria-label="Loading section">
+            <Skeleton className="h-10 w-48" />
+            <Skeleton className="h-40" />
+          </div>
+        }
+      >
+        <Outlet />
+      </Suspense>
     </>
   );
 }

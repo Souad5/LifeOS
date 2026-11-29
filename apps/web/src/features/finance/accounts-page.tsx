@@ -1,6 +1,6 @@
 import { ACCOUNT_TYPES, formatMoney, type AccountDto, type AccountType } from "@lifeos/shared";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { Archive, ArchiveRestore, Pencil, Plus, Trash2 } from "lucide-react";
+import { Archive, ArchiveRestore, Pencil, Plus, Trash2, Wallet } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
 import { EmptyState, ErrorState, PageActions } from "@/components/shared/page";
@@ -224,6 +224,7 @@ export function AccountsPage() {
       {q.isError && <ErrorState error={q.error} onRetry={() => void q.refetch()} />}
       {q.data && q.data.length === 0 && (
         <EmptyState
+          icon={Wallet}
           title="No accounts yet"
           description="Add the places your money lives: cash, a bank, bKash, Nagad. Balances are tracked by hand, nothing is connected."
         />

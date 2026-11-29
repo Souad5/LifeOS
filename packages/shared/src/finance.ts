@@ -100,9 +100,20 @@ export const upsertBudgetSchema = z.object({
   month,
   categoryId: uuid,
   limitMinor: z.number().int().min(0).max(MAX_MINOR),
+  /** Use the same budget for this month and every later month, until it is stopped or replaced. */
+  repeats: z.boolean().optional(),
 });
 export const budgetQuerySchema = z.object({ month });
-export const summaryQuerySchema = z.object({ month: month.optional() });
+/**
+ * What DELETE /budgets removes: `budget` (default) = the budget from this month on; `repeat` = only the repeating
+ * from this month on (the budgets themselves, including one set for this month, stay).
+ */
+export const removeBudgetQuerySchema = budgetQuerySchema.extend({
+  categoryId: uuid,
+  scope: z.enum(["budget", "repeat"]).optional(),
+});
+/** `month=all` sums every month (no budgets, since those belong to a month). */
+export const summaryQuerySchema = z.object({ month: month.or(z.literal("all")).optional() });
 
 // ---- debts ---------------------------------------------------------------------------
 export const createDebtSchema = z.object({
@@ -184,6 +195,10 @@ export interface BudgetLineDto {
   /** Expenses minus refunds in the category for the month. */
   spentMinor: number;
   remainingMinor: number;
+  /** The budget repeats every month from `fromMonth`. */
+  repeats: boolean;
+  /** The month the budget was set in. An earlier month than the one shown means it carries over. */
+  fromMonth: string;
   /** spent ÷ limit; null when the limit is zero. */
   percentUsed: number | null;
   state: "ok" | "warning" | "over";
@@ -216,6 +231,7 @@ export interface SavingsGoalDto {
   contributions: { id: string; amountMinor: number; contributedAt: string; note: string | null }[];
 }
 export interface FinanceSummaryDto {
+  /** YYYY-MM, or "all" for every month together. */
   month: string;
   period: { start: string; end: string; timezone: string };
   currency: "BDT";

@@ -1,6 +1,6 @@
 import type { HabitDto, HabitLogStatus } from "@lifeos/shared";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Check, Flame, Minus, Plus, SkipForward, Trash2, Undo2, X } from "lucide-react";
+import { Check, Flame, Minus, Plus, SkipForward, Trash2, Undo2, X, Repeat } from "lucide-react";
 import { useCallback, useState } from "react";
 import { toast } from "sonner";
 import { EmptyState, ErrorState, PageHeader } from "@/components/shared/page";
@@ -508,6 +508,7 @@ export function HabitsPage() {
       {q.isError && <ErrorState error={q.error} onRetry={() => void q.refetch()} />}
       {q.data && q.data.length === 0 && (
         <EmptyState
+          icon={Repeat}
           title="No habits yet"
           description="Add a habit with the New habit button to start tracking."
         />

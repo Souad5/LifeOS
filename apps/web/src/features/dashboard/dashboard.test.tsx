@@ -2,10 +2,18 @@ import type { CalendarDto, EventDto, FinanceSummaryDto, HabitDto, TaskDto } from
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { render, screen, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { DashboardPage } from "./dashboard-page";
 
-afterEach(() => vi.restoreAllMocks());
+// The fixtures below are written for Friday 27 Nov 2026; pin only the clock's Date so the tests don't age.
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.setSystemTime(new Date("2026-11-27T06:00:00.000Z"));
+});
+afterEach(() => {
+  vi.useRealTimers();
+  vi.restoreAllMocks();
+});
 const json = (data: unknown, status = 200) => new Response(JSON.stringify({ data }), { status });
 
 const task = (over: Partial<TaskDto>): TaskDto => ({
@@ -160,6 +168,8 @@ describe("DashboardPage", () => {
             spentMinor: 12000,
             remainingMinor: -2000,
             percentUsed: 1.2,
+            repeats: false,
+            fromMonth: "2026-11",
             state: "over",
           },
         ],

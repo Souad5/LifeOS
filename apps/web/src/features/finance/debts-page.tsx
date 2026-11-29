@@ -1,6 +1,6 @@
 import { formatMoney, type DebtDto } from "@lifeos/shared";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Plus, Trash2, Undo2 } from "lucide-react";
+import { Plus, Trash2, Undo2, HandCoins } from "lucide-react";
 import { useRef, useState } from "react";
 import { toast } from "sonner";
 import { EmptyState, ErrorState, PageActions } from "@/components/shared/page";
@@ -239,6 +239,7 @@ export function DebtsPage() {
       {q.isError && <ErrorState error={q.error} onRetry={() => void q.refetch()} />}
       {q.data && q.data.length === 0 && (
         <EmptyState
+          icon={HandCoins}
           title="No debts or loans"
           description="Track money you owe and money owed to you, with repayments."
         />

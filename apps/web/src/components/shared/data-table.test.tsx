@@ -1,7 +1,7 @@
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { ColumnDef } from "@tanstack/react-table";
-import { beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { DataTable } from "./data-table";
 
 interface Row {
@@ -39,12 +39,50 @@ describe("DataTable", () => {
   it("pages long lists and hides the pager for short ones", async () => {
     const data = Array.from({ length: 5 }, (_, i) => ({ name: `r${i}`, n: i }));
     const { rerender } = render(<DataTable data={data} columns={columns} label="Things" pageSize={2} />);
-    expect(screen.getByText("Page 1 of 3")).toBeInTheDocument();
+    expect(screen.getByText("Showing 1–2 of 5")).toBeInTheDocument();
     expect(names()).toHaveLength(2);
-    await userEvent.click(screen.getByRole("button", { name: "Next" }));
-    expect(screen.getByText("Page 2 of 3")).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Next page" }));
+    expect(screen.getByText("Showing 3–4 of 5")).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Last page" }));
+    expect(screen.getByText("Showing 5–5 of 5")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Next page" })).toBeDisabled();
+    await userEvent.click(screen.getByRole("button", { name: "First page" }));
+    expect(screen.getByRole("button", { name: "Previous page" })).toBeDisabled();
     rerender(<DataTable data={data.slice(0, 2)} columns={columns} label="Things" pageSize={2} />);
-    expect(screen.queryByText(/Page \d/)).not.toBeInTheDocument();
+    expect(screen.queryByRole("navigation", { name: "Pagination" })).not.toBeInTheDocument();
+  });
+
+  describe("rows per page", () => {
+    const many = Array.from({ length: 60 }, (_, i) => ({ name: `r${i}`, n: i }));
+    afterEach(() => window.localStorage.clear());
+
+    it("starts at 25 rows and lets you choose 10, 25, 50 or 100, going back to the first page", async () => {
+      render(<DataTable data={many} columns={columns} label="Things" />);
+      expect(names()).toHaveLength(25);
+      expect(screen.getByText("Showing 1–25 of 60")).toBeInTheDocument();
+      await userEvent.click(screen.getByRole("button", { name: "Page 2" }));
+      expect(screen.getByText("Showing 26–50 of 60")).toBeInTheDocument();
+      await userEvent.click(screen.getByRole("combobox", { name: "Rows per page" }));
+      expect(screen.getAllByRole("option").map((o) => o.textContent)).toEqual(["10", "25", "50", "100"]);
+      await userEvent.click(screen.getByRole("option", { name: "10" }));
+      expect(names()).toHaveLength(10);
+      expect(screen.getByText("Showing 1–10 of 60")).toBeInTheDocument();
+    });
+
+    it("remembers the choice for this table on this device", async () => {
+      const { unmount } = render(<DataTable data={many} columns={columns} label="Things" />);
+      await userEvent.click(screen.getByRole("combobox", { name: "Rows per page" }));
+      await userEvent.click(screen.getByRole("option", { name: "50" }));
+      unmount();
+      render(<DataTable data={many} columns={columns} label="Things" />);
+      expect(names()).toHaveLength(50);
+    });
+
+    it("counts only the rows that match the search", () => {
+      render(<DataTable data={many} columns={columns} label="Things" search="r1" />);
+      // r1, r10-r19 = 11 rows
+      expect(screen.getByText("Showing 1–11 of 11")).toBeInTheDocument();
+    });
   });
 
   describe("search", () => {

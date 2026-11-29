@@ -97,6 +97,42 @@ describe("summary: income, expenses, net cash flow", () => {
     expect((await summary(u)).transactionCount).toBe(0);
   });
 
+  it("month=all sums every month, excludes transfers, and has no budgets", async () => {
+    const u = await makeUser();
+    const a = await acct(u);
+    const b = await acct(u, "B");
+    const food = await cat(u, "Food");
+    const salary = await cat(u, "Salary", "income");
+    await tx(u, { type: "income", accountId: a.id, categoryId: salary.id, amountMinor: 100000 });
+    await tx(u, { type: "expense", accountId: a.id, categoryId: food.id, amountMinor: 30000 });
+    await tx(u, {
+      type: "expense",
+      accountId: a.id,
+      categoryId: food.id,
+      amountMinor: 20000,
+      occurredAt: "2026-09-10T06:00:00.000Z",
+    });
+    await tx(u, {
+      type: "transfer",
+      accountId: a.id,
+      toAccountId: b.id,
+      amountMinor: 5000,
+      occurredAt: "2026-10-05T06:00:00.000Z",
+    });
+    await budget(u, "2026-11", food.id, 40000);
+    const all = await summary(u, "all");
+    expect(all).toMatchObject({
+      month: "all",
+      transactionCount: 3,
+      incomeMinor: 100000,
+      expensesMinor: 50000,
+      netCashFlowMinor: 50000,
+      budgets: [],
+    });
+    // A single month still only counts itself.
+    expect(await summary(u, "2026-11")).toMatchObject({ expensesMinor: 30000, transactionCount: 2 });
+  });
+
   it("net worth = account balances + money owed to you − money you owe", async () => {
     const u = await makeUser();
     await acct(u, "Cash", 100000);
@@ -225,6 +261,111 @@ describe("budgets", () => {
     expect((await budget(a, "2026-13", food.id, 100)).status).toBe(400);
     expect((await budget(a, "2026-11", food.id, -1)).status).toBe(400);
     expect((await budget(a, "2026-11", food.id, 10.5)).status).toBe(400);
+  });
+
+  describe("repeating every month", () => {
+    const lines = async (u: U, month: string) =>
+      (await as(app, u).get(`/api/v1/finance/budgets?month=${month}`)).body.data as BudgetLineDto[];
+    const setRepeat = (u: U, month: string, categoryId: string, limitMinor: number, repeats = true) =>
+      as(app, u).put("/api/v1/finance/budgets").send({ month, categoryId, limitMinor, repeats });
+    const remove = (u: U, month: string, categoryId: string) =>
+      as(app, u).delete(`/api/v1/finance/budgets?month=${month}&categoryId=${categoryId}`);
+
+    it("a repeating budget applies to its month and every later month, but not earlier ones", async () => {
+      const u = await makeUser();
+      const food = await cat(u, "Food");
+      await setRepeat(u, "2026-11", food.id, 500000);
+      expect(await lines(u, "2026-10")).toEqual([]);
+      for (const m of ["2026-11", "2026-12", "2027-03"]) {
+        const [l] = await lines(u, m);
+        expect(l).toMatchObject({ categoryId: food.id, limitMinor: 500000, repeats: true, fromMonth: "2026-11" });
+      }
+    });
+
+    it("spending in each month is measured against the carried-over limit", async () => {
+      const u = await makeUser();
+      const a = await acct(u);
+      const food = await cat(u, "Food");
+      await setRepeat(u, "2026-10", food.id, 100000);
+      await tx(u, { type: "expense", accountId: a.id, categoryId: food.id, amountMinor: 90000 }); // November
+      const [nov] = await lines(u, "2026-11");
+      expect(nov).toMatchObject({ spentMinor: 90000, limitMinor: 100000, state: "warning" });
+      const [dec] = await lines(u, "2026-12");
+      expect(dec).toMatchObject({ spentMinor: 0, limitMinor: 100000, state: "ok" });
+    });
+
+    it("a budget set in a later month replaces the repeating one from then on; a one-off affects only its month", async () => {
+      const u = await makeUser();
+      const food = await cat(u, "Food");
+      await setRepeat(u, "2026-01", food.id, 100000);
+      await setRepeat(u, "2026-06", food.id, 150000, false); // one-off in June
+      expect((await lines(u, "2026-05"))[0]!.limitMinor).toBe(100000);
+      expect((await lines(u, "2026-06"))[0]).toMatchObject({ limitMinor: 150000, repeats: false });
+      expect((await lines(u, "2026-07"))[0]!.limitMinor).toBe(100000); // back to the repeating one
+      await setRepeat(u, "2026-09", food.id, 200000); // new repeating budget
+      expect((await lines(u, "2026-08"))[0]!.limitMinor).toBe(100000);
+      expect((await lines(u, "2027-01"))[0]!.limitMinor).toBe(200000);
+    });
+
+    it("stopping a repeat from a month keeps earlier months and ends it from that month", async () => {
+      const u = await makeUser();
+      const food = await cat(u, "Food");
+      await setRepeat(u, "2026-01", food.id, 100000);
+      expect((await remove(u, "2026-08", food.id)).status).toBe(200);
+      expect((await lines(u, "2026-07"))[0]!.limitMinor).toBe(100000);
+      expect(await lines(u, "2026-08")).toEqual([]);
+      expect(await lines(u, "2027-01")).toEqual([]);
+      // Setting a new budget later starts again without touching the past.
+      await setRepeat(u, "2026-11", food.id, 120000);
+      expect(await lines(u, "2026-09")).toEqual([]);
+      expect((await lines(u, "2026-12"))[0]!.limitMinor).toBe(120000);
+    });
+
+    it("removing a one-off in a month with a repeating budget reveals the repeating one again", async () => {
+      const u = await makeUser();
+      const food = await cat(u, "Food");
+      await setRepeat(u, "2026-01", food.id, 100000);
+      await setRepeat(u, "2026-03", food.id, 150000, false);
+      expect((await remove(u, "2026-03", food.id)).status).toBe(200);
+      expect((await lines(u, "2026-03"))[0]).toMatchObject({ limitMinor: 100000, repeats: true });
+    });
+
+    it("removing where no budget applies is a 404, and dashboards/summary use the carried-over budget", async () => {
+      const u = await makeUser();
+      const food = await cat(u, "Food");
+      expect((await remove(u, "2026-05", food.id)).status).toBe(404);
+      await setRepeat(u, "2026-01", food.id, 100000);
+      expect((await summary(u, "2026-09")).budgets).toHaveLength(1);
+      expect((await summary(u, "2026-09")).budgetedMinor).toBe(100000);
+    });
+
+    it("scope=repeat ends only the repeating: this month's budget and later budgets stay", async () => {
+      const u = await makeUser();
+      const food = await cat(u, "Food");
+      await setRepeat(u, "2026-01", food.id, 100000);
+      await setRepeat(u, "2026-06", food.id, 150000, false); // one-off in June
+      await setRepeat(u, "2026-09", food.id, 300000, false); // another later budget
+      const res = await as(app, u).delete(
+        `/api/v1/finance/budgets?month=2026-07&categoryId=${food.id}&scope=repeat`,
+      );
+      expect(res.status).toBe(200);
+      expect((await lines(u, "2026-06"))[0]!.limitMinor).toBe(150000); // before: untouched
+      expect(await lines(u, "2026-07")).toEqual([]); // repeating ended here
+      expect((await lines(u, "2026-09"))[0]!.limitMinor).toBe(300000); // later budget kept
+      // Calling it when nothing repeats is harmless.
+      expect(
+        (await as(app, u).delete(`/api/v1/finance/budgets?month=2027-01&categoryId=${food.id}&scope=repeat`))
+          .status,
+      ).toBe(200);
+    });
+
+    it("only affects your own budgets", async () => {
+      const a = await makeUser("a@example.test");
+      const b = await makeUser("b@example.test");
+      const food = await cat(a, "Food");
+      await setRepeat(a, "2026-01", food.id, 100000);
+      expect(await lines(b, "2026-05")).toEqual([]);
+    });
   });
 
   it("can be removed", async () => {

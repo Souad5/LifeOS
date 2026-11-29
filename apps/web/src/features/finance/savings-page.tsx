@@ -149,7 +149,11 @@ export function SavingsPage() {
       {q.isPending && <Skeleton className="h-24" />}
       {q.isError && <ErrorState error={q.error} onRetry={() => void q.refetch()} />}
       {q.data && q.data.length === 0 && (
-        <EmptyState title="No savings goals" description="Set a target, then record each contribution." />
+        <EmptyState
+          icon={PiggyBank}
+          title="No savings goals"
+          description="Set a target, then record each contribution."
+        />
       )}
       {q.data && q.data.length > 0 && (
         <ul className="panel divide-y px-4">

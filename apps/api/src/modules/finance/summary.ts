@@ -2,14 +2,14 @@ import type { FinanceSummaryDto } from "@lifeos/shared";
 import type { Db } from "../../lib/db";
 import { userTimezone, todayIn } from "../tasks/series";
 import { balancesFor } from "./accounts";
-import { budgetLine } from "./budgets";
+import { budgetLine, effectiveBudgets } from "./budgets";
 import { num } from "./common";
 import { monthRange } from "./period";
 
 /**
  * Definitions (docs/rules.md): income = Σ income; expenses = Σ expenses − Σ refunds; net cash flow =
  * income − expenses. Transfers and debt payments are never income or expense. Month boundaries are
- * in the user's time zone.
+ * in the user's time zone. `month="all"` sums every month.
  */
 export async function financeSummary(
   db: Db,
@@ -17,8 +17,21 @@ export async function financeSummary(
   monthParam?: string,
 ): Promise<FinanceSummaryDto> {
   const tz = await userTimezone(db, userId);
+  const allTime = monthParam === "all";
   const month = monthParam ?? todayIn(tz).slice(0, 7);
-  const { start, end } = monthRange(month, tz);
+  let start: Date;
+  let end: Date;
+  if (allTime) {
+    // Every month: from the first recorded transaction until now.
+    const first = await db.transaction.aggregate({
+      where: { userId, deletedAt: null },
+      _min: { occurredAt: true },
+    });
+    end = new Date();
+    start = first._min.occurredAt ?? end;
+  } else {
+    ({ start, end } = monthRange(month, tz));
+  }
 
   const rows = await db.transaction.groupBy({
     by: ["type", "categoryId"],
@@ -26,7 +39,7 @@ export async function financeSummary(
       userId,
       deletedAt: null,
       type: { in: ["INCOME", "EXPENSE", "REFUND"] },
-      occurredAt: { gte: start, lt: end },
+      ...(allTime ? {} : { occurredAt: { gte: start, lt: end } }),
     },
     _sum: { amountMinor: true },
     _count: { _all: true },
@@ -42,8 +55,14 @@ export async function financeSummary(
   }
   const expenses = [...net.values()].reduce((s, v) => s + v, 0n);
 
-  const budgets = await db.budget.findMany({ where: { userId, month }, orderBy: { createdAt: "asc" } });
-  const lines = budgets.map((b) => budgetLine(b.categoryId, b.limitMinor, net.get(b.categoryId) ?? 0n));
+  // Budgets are set per month, so an all-time view has none.
+  const budgets = allTime ? [] : await effectiveBudgets(db, userId, month);
+  const lines = budgets.map((b) =>
+    budgetLine(b.categoryId, b.limitMinor, net.get(b.categoryId) ?? 0n, {
+      repeats: b.repeats,
+      fromMonth: b.month,
+    }),
+  );
   const budgeted = budgets.reduce((s, b) => s + b.limitMinor, 0n);
   const budgetedSpent = budgets.reduce((s, b) => s + (net.get(b.categoryId) ?? 0n), 0n);
 

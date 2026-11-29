@@ -113,7 +113,13 @@ export function AppSidebar() {
           {NAV_GROUPS.map((g) => {
             const titleId = `nav-group-${g.label.toLowerCase()}`;
             return (
-              <SidebarGroup key={g.label} role="group" aria-labelledby={titleId} className="px-2 py-2">
+              <SidebarGroup
+                key={g.label}
+                role="group"
+                aria-labelledby={titleId}
+                // Collapsed to icons the group titles vanish, so a hairline keeps the groups visibly apart.
+                className="px-2 py-2 group-data-[collapsible=icon]:mx-2 group-data-[collapsible=icon]:border-t group-data-[collapsible=icon]:border-sidebar-border group-data-[collapsible=icon]:px-0 group-data-[collapsible=icon]:first:border-t-0"
+              >
                 <SidebarGroupLabel
                   id={titleId}
                   className="h-7 px-2 text-[11px] font-semibold tracking-wider uppercase text-sidebar-foreground/60"
@@ -137,7 +143,7 @@ export function AppSidebar() {
                         >
                           <SidebarMenuButton asChild tooltip={label} isActive={active}>
                             <NavLink to={to} onClick={() => isMobile && setOpenMobile(false)}>
-                              <Icon aria-hidden />
+                              <Icon aria-hidden className={cn(active && "text-sidebar-primary")} />
                               <span>{label}</span>
                             </NavLink>
                           </SidebarMenuButton>

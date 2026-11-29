@@ -7,7 +7,7 @@ import {
   useQuery,
   useQueryClient,
 } from "@tanstack/react-query";
-import { AlertTriangle, Ban, Pencil, Plus, RotateCcw, Trash2 } from "lucide-react";
+import { AlertTriangle, Ban, Pencil, Plus, RotateCcw, Trash2, ListChecks } from "lucide-react";
 import { useCallback, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { EmptyState, ErrorState, PageHeader } from "@/components/shared/page";
@@ -190,7 +190,11 @@ export function TasksPage() {
       )}
       {q.isError && <ErrorState error={q.error} onRetry={() => void q.refetch()} />}
       {q.data && items.length === 0 && (
-        <EmptyState title="No tasks yet" description="Add your first task with New task at the top right." />
+        <EmptyState
+          icon={ListChecks}
+          title="No tasks yet"
+          description="Add your first task with New task at the top right."
+        />
       )}
       {q.data && items.length > 0 && (
         <ul className="panel divide-y px-4">

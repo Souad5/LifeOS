@@ -66,7 +66,14 @@ export function BudgetBar({ line, name }: { line: BudgetLineDto; name: string })
   return (
     <li className="space-y-1.5">
       <div className="flex items-center justify-between text-sm">
-        <span className="font-medium">{name}</span>
+        <span className="font-medium">
+          {name}
+          {line.repeats && (
+            <span className="ml-2 rounded-full bg-muted px-2 py-0.5 text-xs font-normal text-muted-foreground">
+              Every month
+            </span>
+          )}
+        </span>
         <span
           className={
             line.state === "over" && !atLimit ? "font-medium text-destructive" : "text-muted-foreground"
@@ -91,7 +98,9 @@ export function BudgetBar({ line, name }: { line: BudgetLineDto; name: string })
 
 export function OverviewPage() {
   const tz = useAuthOptional()?.preferences?.timezone ?? "Asia/Dhaka";
+  // One month at a time (this month first), or "all" for every month together.
   const [month, setMonth] = useState(() => todayIn(tz).slice(0, 7));
+  const allTime = month === "all";
   const q = useQuery({ queryKey: ["finance", "summary", month], queryFn: () => getSummary(month) });
   const cats = useCategories();
   const catName = (id: string | null) =>
@@ -99,14 +108,23 @@ export function OverviewPage() {
 
   return (
     <div className="space-y-4">
-      <MonthPicker month={month} onChange={setMonth} />
+      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+        {allTime ? (
+          <p className="text-sm font-medium">All time</p>
+        ) : (
+          <MonthPicker month={month} onChange={setMonth} />
+        )}
+        <Button variant="ghost" size="sm" onClick={() => setMonth(allTime ? todayIn(tz).slice(0, 7) : "all")}>
+          {allTime ? "Back to this month" : "Show all time"}
+        </Button>
+      </div>
       {q.isPending && <Skeleton className="h-16" aria-busy="true" />}
       {q.isError && <ErrorState error={q.error} onRetry={() => void q.refetch()} />}
       {q.data && (
         <>
           {q.data.transactionCount === 0 ? (
             <p className="panel py-6 text-center text-sm text-muted-foreground">
-              No transactions recorded this month
+              {allTime ? "No transactions recorded yet" : "No transactions recorded this month"}
             </p>
           ) : (
             <dl className="panel grid divide-y px-4 sm:grid-cols-3 sm:divide-x sm:divide-y-0">
@@ -129,12 +147,12 @@ export function OverviewPage() {
           )}
           {q.data.transactionCount > 0 && q.data.incomeMinor === 0 && (
             <p className="rounded-lg bg-muted/50 p-3 text-sm text-muted-foreground">
-              No income recorded this month. Add salary in Transactions as <strong>Income</strong>. An
-              account's opening balance is not counted as income.
+              No income recorded {allTime ? "yet" : "this month"}. Add salary in Transactions as{" "}
+              <strong>Income</strong>. An account's opening balance is not counted as income.
             </p>
           )}
 
-          <div className="grid gap-4 lg:grid-cols-2">
+          <div className={allTime ? "grid gap-4" : "grid gap-4 lg:grid-cols-2"}>
             <section aria-label="Accounts and net worth" className="panel p-4 sm:p-5">
               <h2 className="mb-2 text-sm font-semibold">Net worth</h2>
               <p className="text-xl font-semibold tabular-nums">{formatMoney(q.data.netWorthMinor)}</p>
@@ -153,28 +171,30 @@ export function OverviewPage() {
               </ul>
             </section>
 
-            <section aria-label="Budgets" className="panel p-4 sm:p-5">
-              <h2 className="mb-2 text-sm font-semibold">Budgets</h2>
-              {q.data.budgets.length === 0 ? (
-                <p className="text-sm text-muted-foreground">
-                  No budgets for this month. Set them on the Budgets tab.
-                </p>
-              ) : (
-                <ul className="space-y-4">
-                  {q.data.budgets.map((b) => (
-                    <BudgetBar key={b.categoryId} line={b} name={catName(b.categoryId)} />
-                  ))}
-                </ul>
-              )}
-              {q.data.unbudgetedSpendMinor !== 0 && (
-                <p className="mt-4 border-t pt-3 text-sm text-muted-foreground">
-                  Unbudgeted spending:{" "}
-                  <strong className="font-medium text-foreground">
-                    {formatMoney(q.data.unbudgetedSpendMinor)}
-                  </strong>
-                </p>
-              )}
-            </section>
+            {!allTime && (
+              <section aria-label="Budgets" className="panel p-4 sm:p-5">
+                <h2 className="mb-2 text-sm font-semibold">Budgets</h2>
+                {q.data.budgets.length === 0 ? (
+                  <p className="text-sm text-muted-foreground">
+                    No budgets for this month. Set them on the Budgets tab.
+                  </p>
+                ) : (
+                  <ul className="space-y-4">
+                    {q.data.budgets.map((b) => (
+                      <BudgetBar key={b.categoryId} line={b} name={catName(b.categoryId)} />
+                    ))}
+                  </ul>
+                )}
+                {q.data.unbudgetedSpendMinor !== 0 && (
+                  <p className="mt-4 border-t pt-3 text-sm text-muted-foreground">
+                    Unbudgeted spending:{" "}
+                    <strong className="font-medium text-foreground">
+                      {formatMoney(q.data.unbudgetedSpendMinor)}
+                    </strong>
+                  </p>
+                )}
+              </section>
+            )}
           </div>
 
           {q.data.expensesByCategory.length > 0 && (

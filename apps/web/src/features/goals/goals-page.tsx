@@ -1,6 +1,6 @@
 import type { GoalDto } from "@lifeos/shared";
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { CalendarClock, Plus, Settings2, Trash2 } from "lucide-react";
+import { CalendarClock, Plus, Settings2, Trash2, Target } from "lucide-react";
 import { useCallback, useState } from "react";
 import { toast } from "sonner";
 import { EmptyState, ErrorState, PageHeader } from "@/components/shared/page";
@@ -88,6 +88,7 @@ export function GoalsPage() {
       {q.isError && <ErrorState error={q.error} onRetry={() => void q.refetch()} />}
       {q.data && q.data.items.length === 0 && (
         <EmptyState
+          icon={Target}
           title="No goals yet"
           description="Add a goal with the New goal button, then break it into milestones."
         />

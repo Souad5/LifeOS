@@ -1,6 +1,7 @@
 import { Router } from "express";
 import {
   budgetQuerySchema,
+  removeBudgetQuerySchema,
   createAccountSchema,
   createContributionSchema,
   createDebtPaymentSchema,
@@ -230,8 +231,8 @@ export function financeRoutes(ctx: AppContext) {
   router.delete(
     "/budgets",
     asyncHandler(async (req, res) => {
-      const q = parseWith(budgetQuerySchema.extend({ categoryId: z.string().uuid() }), req.query);
-      await removeBudget(db, uid(req), q.month, q.categoryId);
+      const q = parseWith(removeBudgetQuerySchema, req.query);
+      await removeBudget(db, uid(req), q.month, q.categoryId, q.scope);
       ok(res, { month: q.month, categoryId: q.categoryId });
     }),
   );

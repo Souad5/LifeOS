@@ -28,9 +28,9 @@ import {
 } from "@tanstack/react-table";
 import { ArrowDown, ArrowUp, ArrowUpDown, GripVertical } from "lucide-react";
 import { useState } from "react";
-import { Button } from "@/components/ui/button";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { cn } from "@/lib/cn";
+import { DEFAULT_PAGE_SIZE, PAGE_SIZES, TablePagination } from "./table-pagination";
 
 declare module "@tanstack/react-table" {
   // eslint-disable-next-line @typescript-eslint/no-unused-vars
@@ -51,6 +51,7 @@ interface Props<T> {
   columns: ColumnDef<T, unknown>[];
   /** Accessible name for the table. Also keys the remembered column order. */
   label: string;
+  /** Rows per page to start with when the user has not chosen one. Defaults to 25. */
   pageSize?: number;
   initialSort?: SortingState;
   getRowId?: (row: T) => string;
@@ -64,6 +65,18 @@ interface Props<T> {
 }
 
 const storeKey = (label: string) => `datatable-order:${label}`;
+const sizeKey = (label: string) => `datatable-size:${label}`;
+
+/** The rows-per-page the user picked last time for this table, if it is still one of the choices. */
+function loadSize(label: string, fallback: number): number {
+  try {
+    const n = Number(window.localStorage.getItem(sizeKey(label)));
+    if ((PAGE_SIZES as readonly number[]).includes(n)) return n;
+  } catch {
+    // Storage can be blocked; the default is fine.
+  }
+  return fallback;
+}
 
 /** The saved column order, if it still matches this table's columns. */
 function loadOrder(label: string, ids: string[]): string[] {
@@ -149,7 +162,7 @@ export function DataTable<T>({
   data,
   columns,
   label,
-  pageSize = 20,
+  pageSize = DEFAULT_PAGE_SIZE,
   initialSort = [],
   getRowId,
   searchText,
@@ -186,12 +199,20 @@ export function DataTable<T>({
     getFilteredRowModel: getFilteredRowModel(),
     getSortedRowModel: getSortedRowModel(),
     getPaginationRowModel: getPaginationRowModel(),
-    initialState: { pagination: { pageSize } },
+    initialState: { pagination: { pageSize: loadSize(label, pageSize) } },
   });
   const matches = table.getFilteredRowModel().rows.length;
   const searching = search.trim() !== "";
-  const pages = table.getPageCount();
-  const page = table.getState().pagination.pageIndex;
+  const { pageIndex: page, pageSize: size } = table.getState().pagination;
+  const changeSize = (n: number) => {
+    table.setPageSize(n);
+    table.setPageIndex(0);
+    try {
+      window.localStorage.setItem(sizeKey(label), String(n));
+    } catch {
+      // Not remembered, still applied for this visit.
+    }
+  };
 
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 5 } }),
@@ -261,30 +282,14 @@ export function DataTable<T>({
           {matches} of {data.length} shown
         </p>
       )}
-      {pages > 1 && (
-        <div className="flex items-center justify-between gap-2 text-sm text-muted-foreground">
-          <span aria-live="polite">
-            Page {page + 1} of {pages}
-          </span>
-          <div className="flex gap-2">
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => table.previousPage()}
-              disabled={!table.getCanPreviousPage()}
-            >
-              Previous
-            </Button>
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => table.nextPage()}
-              disabled={!table.getCanNextPage()}
-            >
-              Next
-            </Button>
-          </div>
-        </div>
+      {matches > Math.min(size, PAGE_SIZES[0]) && (
+        <TablePagination
+          page={page}
+          pageSize={size}
+          total={matches}
+          onPageChange={(p) => table.setPageIndex(p)}
+          onPageSizeChange={changeSize}
+        />
       )}
     </div>
   );

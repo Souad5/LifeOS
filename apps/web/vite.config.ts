@@ -28,7 +28,7 @@ export default defineConfig({
       },
     },
   },
-  server: { port: 5173, proxy: { "/api": "http://localhost:4000" } },
+  server: { host: true, port: 5173, proxy: { "/api": "http://localhost:4000" } },
   test: {
     environment: "jsdom",
     setupFiles: ["./src/test-setup.ts"],

@@ -1,3 +1,4 @@
+import type { LucideIcon } from "lucide-react";
 import { useLayoutEffect, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { Button } from "@/components/ui/button";
@@ -24,9 +25,11 @@ export function PageHeader({
   srOnlyTitle?: boolean;
 }) {
   return (
-    <header className="mb-5 flex flex-wrap items-center gap-x-3 gap-y-2">
+    <header className="mb-5 flex md:mb-6 flex-wrap items-center gap-x-3 gap-y-2">
       <h1
-        className={srOnlyTitle ? "sr-only" : "min-w-0 flex-1 basis-24 text-xl font-semibold tracking-tight"}
+        className={
+          srOnlyTitle ? "sr-only" : "min-w-0 flex-1 basis-24 text-xl font-semibold tracking-tight md:text-2xl"
+        }
       >
         {title}
       </h1>
@@ -62,13 +65,21 @@ export function EmptyState({
   title,
   description,
   action,
+  icon: Icon,
 }: {
+  /** An optional lucide icon that illustrates what would live here. */
+  icon?: LucideIcon;
   title: string;
   description?: string;
   action?: ReactNode;
 }) {
   return (
     <div className="panel px-6 py-12 text-center">
+      {Icon && (
+        <span className="mx-auto mb-3 flex size-10 items-center justify-center rounded-full bg-muted text-muted-foreground">
+          <Icon className="size-5" aria-hidden />
+        </span>
+      )}
       <p className="font-medium">{title}</p>
       {description && <p className="mx-auto mt-1 max-w-sm text-sm text-muted-foreground">{description}</p>}
       {action && <div className="mt-4 flex justify-center">{action}</div>}

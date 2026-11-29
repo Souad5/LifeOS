@@ -1,6 +1,12 @@
 import { formatMoney, type TransactionDto } from "@lifeos/shared";
-import { keepPreviousData, useInfiniteQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { Pencil, Plus, Tags, Trash2 } from "lucide-react";
+import {
+  keepPreviousData,
+  useInfiniteQuery,
+  useMutation,
+  useQuery,
+  useQueryClient,
+} from "@tanstack/react-query";
+import { Pencil, Plus, Tags, Trash2, Receipt } from "lucide-react";
 import { useCallback, useState } from "react";
 import { toast } from "sonner";
 import { EmptyState, ErrorState, PageActions } from "@/components/shared/page";
@@ -19,7 +25,8 @@ import { ApiError } from "@/lib/api";
 import { applyOptimistic, mapList } from "@/lib/optimistic";
 import { startOfDay, todayIn } from "@/lib/tz";
 import { CategoriesManager } from "./categories-dialog";
-import { deleteTransaction, deleteTransfer, listTransactions } from "./finance-api";
+import { deleteTransaction, deleteTransfer, getSummary, listTransactions } from "./finance-api";
+import { MonthPicker, monthLabel } from "./overview-page";
 import { useAccounts, useCategories } from "./shared";
 import { dateWords, moneyWords } from "./search";
 import { TransactionForm } from "./transaction-form";
@@ -43,18 +50,6 @@ const TYPE_FILTER = [
   { value: "debt_payment", label: "Debt payments" },
 ];
 
-/** The last 12 months, newest first, as filter options. */
-function monthOptions(tz: string) {
-  const [y, m] = todayIn(tz).split("-").map(Number) as [number, number];
-  return Array.from({ length: 12 }, (_, i) => {
-    const d = new Date(Date.UTC(y, m - 1 - i, 1));
-    const value = `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, "0")}`;
-    return {
-      value,
-      label: d.toLocaleDateString(undefined, { month: "long", year: "numeric", timeZone: "UTC" }),
-    };
-  });
-}
 /** Instants for the start of a month and the start of the next, in the user's time zone. */
 function monthBounds(month: string, tz: string) {
   const [y, m] = month.split("-").map(Number) as [number, number];
@@ -77,9 +72,10 @@ export function TransactionsPage() {
   const [type, setType] = useState("all");
   const preferences = useAuthOptional()?.preferences;
   const tz = preferences?.timezone ?? "Asia/Dhaka";
-  const [month, setMonth] = useState("all");
+  // Transactions are browsed one month at a time (this month first); "all" shows every month.
+  const [month, setMonth] = useState(() => todayIn(tz).slice(0, 7));
   const [search, setSearch] = useState("");
-  const activeFilters = [accountId, type, month].filter((v) => v !== "all").length;
+  const activeFilters = [accountId, type].filter((v) => v !== "all").length;
   const [form, setForm] = useState<"new" | TransactionDto | null>(null);
   // From the navbar's quick-add menu; waits for accounts, since a transaction needs one.
   useOpenNew(
@@ -104,6 +100,12 @@ export function TransactionsPage() {
     getNextPageParam: (last) => last.nextCursor ?? undefined,
   });
   const rows = q.data?.pages.flatMap((p) => p.items) ?? [];
+  // Same figures as the dashboard and Overview (transfers excluded), straight from the server.
+  const summary = useQuery({
+    queryKey: ["finance", "summary", month],
+    queryFn: () => getSummary(month),
+    enabled: month !== "all",
+  });
   const acctName = (id: string | null) => accounts.data?.find((a) => a.id === id)?.name ?? "Account";
   const catName = (id: string | null) => categories.data?.find((c) => c.id === id)?.name;
 
@@ -242,6 +244,40 @@ export function TransactionsPage() {
           <Plus aria-hidden /> Add transaction
         </Button>
       </PageActions>
+      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+        {month === "all" ? (
+          <p className="text-sm font-medium">All time</p>
+        ) : (
+          <MonthPicker month={month} onChange={setMonth} />
+        )}
+        <Button
+          variant="ghost"
+          size="sm"
+          onClick={() => setMonth(month === "all" ? todayIn(tz).slice(0, 7) : "all")}
+        >
+          {month === "all" ? "Back to this month" : "Show all time"}
+        </Button>
+      </div>
+      {month !== "all" && summary.data && summary.data.transactionCount > 0 && (
+        <dl className="panel grid grid-cols-3 gap-3 p-4 text-sm" aria-label={`${monthLabel(month)} totals`}>
+          {(
+            [
+              ["Income", summary.data.incomeMinor, "text-success"],
+              ["Expenses", summary.data.expensesMinor, ""],
+              [
+                "Net",
+                summary.data.netCashFlowMinor,
+                summary.data.netCashFlowMinor < 0 ? "text-destructive" : "",
+              ],
+            ] as const
+          ).map(([label, v, tone]) => (
+            <div key={label} className="min-w-0">
+              <dt className="text-xs text-muted-foreground">{label}</dt>
+              <dd className={`truncate font-semibold tabular-nums ${tone}`}>{formatMoney(v)}</dd>
+            </div>
+          ))}
+        </dl>
+      )}
       {(rows.length > 0 || activeFilters > 0 || search !== "") && (
         <TableToolbar
           search={search}
@@ -252,7 +288,6 @@ export function TransactionsPage() {
           onClearFilters={() => {
             setAccountId("all");
             setType("all");
-            setMonth("all");
           }}
           filters={
             <>
@@ -275,14 +310,6 @@ export function TransactionsPage() {
                   options={TYPE_FILTER}
                 />
               </div>
-              <div className="w-full sm:w-36">
-                <SelectField
-                  aria-label="Filter by month"
-                  value={month}
-                  onValueChange={setMonth}
-                  options={[{ value: "all", label: "All time" }, ...monthOptions(tz)]}
-                />
-              </div>
             </>
           }
         />
@@ -302,14 +329,19 @@ export function TransactionsPage() {
       {q.isError && <ErrorState error={q.error} onRetry={() => void q.refetch()} />}
       {q.data && rows.length === 0 && (
         <EmptyState
+          icon={Receipt}
           title={
             activeFilters === 0 && search === ""
-              ? "No transactions yet"
+              ? month === "all"
+                ? "No transactions yet"
+                : `Nothing recorded in ${monthLabel(month)}`
               : "No transactions match these filters"
           }
           description={
             activeFilters === 0 && search === ""
-              ? "Record an expense, income or transfer with Add transaction."
+              ? month === "all"
+                ? "Record an expense, income or transfer with Add transaction."
+                : "Use the arrows to browse other months, or add a transaction."
               : "Try a different search, or clear the filters."
           }
         />

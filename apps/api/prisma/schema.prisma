@@ -494,6 +494,10 @@ model Budget {
   month      String // YYYY-MM in the user's time zone
   categoryId String   @map("category_id") @db.Uuid
   limitMinor BigInt   @map("limit_minor")
+  /// Applies to this month and every later month, until `repeatUntil` or a later budget for the category.
+  repeats     Boolean  @default(false)
+  /// Last month (YYYY-MM, inclusive) a repeating budget still applies to; null = no end.
+  repeatUntil String?  @map("repeat_until")
   createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz
   updatedAt  DateTime @updatedAt @map("updated_at") @db.Timestamptz
 

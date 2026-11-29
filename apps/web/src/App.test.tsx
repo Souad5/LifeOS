@@ -43,7 +43,22 @@ function mockApi(session: unknown) {
       return json({ ok: true });
     }
     if (url.includes("/calendar")) return json({ range: {}, events: [], tasks: [] });
-    if (url.includes("/finance/summary")) return json({ transactionCount: 0, budgets: [] });
+    if (url.includes("/finance/summary"))
+      return json({
+        transactionCount: 0,
+        incomeMinor: 0,
+        expensesMinor: 0,
+        netCashFlowMinor: 0,
+        budgets: [],
+        budgetedMinor: 0,
+        unbudgetedSpendMinor: 0,
+        expensesByCategory: [],
+        accounts: [],
+        assetsMinor: 0,
+        receivablesMinor: 0,
+        liabilitiesMinor: 0,
+        netWorthMinor: 0,
+      });
     if (url.includes("/finance/transactions")) return json({ items: [], nextCursor: null });
     if (/\/finance\/(accounts|categories|recurring|debts)/.test(url)) return json([]);
     if (url.includes("/habits")) return json([]);
@@ -403,7 +418,22 @@ describe("navbar and sidebar", () => {
       if (url.includes("/auth/sessions")) return json([]);
       if (url.includes("/auth/session")) return json(authed);
       if (url.includes("/calendar")) return json({ range: {}, events: [], tasks: [] });
-      if (url.includes("/finance/summary")) return json({ transactionCount: 0, budgets: [] });
+      if (url.includes("/finance/summary"))
+        return json({
+          transactionCount: 0,
+          incomeMinor: 0,
+          expensesMinor: 0,
+          netCashFlowMinor: 0,
+          budgets: [],
+          budgetedMinor: 0,
+          unbudgetedSpendMinor: 0,
+          expensesByCategory: [],
+          accounts: [],
+          assetsMinor: 0,
+          receivablesMinor: 0,
+          liabilitiesMinor: 0,
+          netWorthMinor: 0,
+        });
       if (url.includes("/habits")) return json([]);
       return json({ items: [], nextCursor: null });
     });
@@ -429,7 +459,22 @@ describe("navbar and sidebar", () => {
       if (url.includes("/auth/sessions")) return json([]);
       if (url.includes("/auth/session")) return json(authed);
       if (url.includes("/calendar")) return json({ range: {}, events: [], tasks: [] });
-      if (url.includes("/finance/summary")) return json({ transactionCount: 0, budgets: [] });
+      if (url.includes("/finance/summary"))
+        return json({
+          transactionCount: 0,
+          incomeMinor: 0,
+          expensesMinor: 0,
+          netCashFlowMinor: 0,
+          budgets: [],
+          budgetedMinor: 0,
+          unbudgetedSpendMinor: 0,
+          expensesByCategory: [],
+          accounts: [],
+          assetsMinor: 0,
+          receivablesMinor: 0,
+          liabilitiesMinor: 0,
+          netWorthMinor: 0,
+        });
       if (url.includes("/habits")) return json([]);
       return json({ items: [], nextCursor: null });
     });

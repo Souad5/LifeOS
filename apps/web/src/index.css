@@ -118,7 +118,15 @@
   }
 }
 
+/* Radix adds margin/padding to the body to make up for the scrollbar it hides while a dialog or menu is open.
+   The gutter above already keeps that space, so cancel the extra, or the page jumps sideways. */
+html body[data-scroll-locked] {
+  margin-right: 0 !important;
+  padding-right: 0 !important;
+}
 html {
+  /* Keep the scrollbar's space reserved so opening a dialog (which locks page scroll) doesn't shift the layout. */
+  scrollbar-gutter: stable;
   background: var(--bg);
   /* iPhone: don't inflate text in landscape, no grey flash on tap, no rubber-banding the whole page */
   -webkit-text-size-adjust: 100%;
@@ -246,6 +254,7 @@ label[for] {
   border-radius: var(--radius-panel, 0.75rem);
   border: 1px solid var(--border);
   background: var(--surface);
+  box-shadow: 0 1px 2px rgb(28 27 25 / 0.04);
 }
 
 /* Responsive safety nets: nothing should ever push a page wider than the screen. */
@@ -263,4 +272,33 @@ svg,
 video,
 canvas {
   max-width: 100%;
+}
+
+/* ---------- Shared polish (applies to every page) ---------- */
+/* Browser surfaces that otherwise ship with defaults. */
+::selection {
+  background: color-mix(in srgb, var(--accent) 24%, transparent);
+  color: inherit;
+}
+* {
+  scrollbar-width: thin;
+  scrollbar-color: var(--border-strong) transparent;
+}
+/* Numbers line up in tables and lists of amounts, dates and counts. */
+table,
+dd,
+time {
+  font-variant-numeric: tabular-nums;
+}
+h1,
+h2,
+h3 {
+  text-wrap: balance;
+}
+p {
+  text-wrap: pretty;
+}
+/* Panels sit on the page with a whisper of depth (offset + soft blur), not a hard outline alone. */
+:root[data-theme="dark"] .panel {
+  box-shadow: none;
 }

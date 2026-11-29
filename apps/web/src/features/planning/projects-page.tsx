@@ -1,6 +1,6 @@
 import { PlanTabs } from "./plan-tabs";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Plus, Trash2 } from "lucide-react";
+import { Plus, Trash2, FolderKanban } from "lucide-react";
 import { useRef, useState } from "react";
 import { EmptyState, ErrorState, PageHeader } from "@/components/shared/page";
 import { Button } from "@/components/ui/button";
@@ -73,7 +73,11 @@ export function ProjectsPage() {
       {q.isPending && <Skeleton className="h-14" />}
       {q.isError && <ErrorState error={q.error} onRetry={() => void q.refetch()} />}
       {q.data && q.data.items.length === 0 && (
-        <EmptyState title="No projects yet" description="Create a project to group related tasks." />
+        <EmptyState
+          icon={FolderKanban}
+          title="No projects yet"
+          description="Create a project to group related tasks."
+        />
       )}
       {q.data && q.data.items.length > 0 && (
         <ul className="panel divide-y px-4">

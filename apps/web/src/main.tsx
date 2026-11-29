@@ -17,12 +17,18 @@ createRoot(document.getElementById("root")!).render(
       persistOptions={persistOptions}
       onSuccess={() => onCacheRestored(queryClient)}
     >
-      <BrowserRouter>
+      <BrowserRouter
+        // Switching pages keeps the current one on screen until the next is ready, instead of flashing a skeleton.
+        future={{ v7_startTransition: true, v7_relativeSplatPath: true }}
+      >
         <App />
         <Toaster
           richColors
           closeButton
-          mobileOffset={{ bottom: "calc(4.5rem + env(safe-area-inset-bottom))" }}
+          position="top-right"
+          // Just under the 4rem navbar, so a toast never covers its buttons.
+          offset={{ top: "calc(4.75rem + env(safe-area-inset-top))", right: "1rem" }}
+          mobileOffset={{ top: "calc(4.75rem + env(safe-area-inset-top))", left: "1rem", right: "1rem" }}
         />
       </BrowserRouter>
     </PersistQueryClientProvider>

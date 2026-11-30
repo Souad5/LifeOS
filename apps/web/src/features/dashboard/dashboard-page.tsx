@@ -11,12 +11,15 @@ import {
   ListChecks,
   Receipt,
   Repeat,
+  RotateCw,
   Wallet,
   type LucideIcon,
 } from "lucide-react";
 import type { ReactNode } from "react";
 import { Link } from "react-router-dom";
 import { Meter } from "@/components/shared/meter";
+import { Button } from "@/components/ui/button";
+import { hardRefresh } from "@/lib/hard-refresh";
 import { ErrorState, PageHeader } from "@/components/shared/page";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useAuthOptional } from "@/features/auth/auth-context";
@@ -216,7 +219,16 @@ export function DashboardPage() {
 
   return (
     <>
-      <PageHeader title={name ? `Hello, ${name}` : "Dashboard"} description={dateLabel} />
+      <PageHeader
+        title={name ? `Hello, ${name}` : "Dashboard"}
+        description={dateLabel}
+        actions={
+          <Button variant="outline" size="sm" onClick={() => void hardRefresh()}>
+            <RotateCw aria-hidden />
+            Refresh
+          </Button>
+        }
+      />
 
       {/* At a glance: how today is going, and what is past due. */}
       <section aria-label="Today at a glance" className="mb-10 grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">

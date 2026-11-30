@@ -36,8 +36,8 @@ const iconClass = (active: boolean) =>
   );
 
 /**
- * Floating tab bar for phones: the four places you use most, plus More for everything else.
- * It hovers above the home indicator as a rounded pill, so it reads as a control rather than a page edge.
+ * Bottom tab bar for phones: the four places you use most, plus More for everything else.
+ * It is a solid band pinned to the bottom edge, so page content never shows through it while scrolling.
  * Larger screens use the sidebar instead.
  */
 export function BottomTabBar() {
@@ -47,9 +47,9 @@ export function BottomTabBar() {
   return (
     <nav
       aria-label="Tabs"
-      className="fixed inset-x-0 bottom-0 z-30 flex justify-center px-4 pb-[calc(0.75rem+env(safe-area-inset-bottom))] md:hidden"
+      className="fixed inset-x-0 bottom-0 z-30 border-t border-border bg-surface pb-[env(safe-area-inset-bottom)] md:hidden"
     >
-      <div className="flex w-full max-w-md items-stretch gap-1 rounded-2xl border bg-surface/90 p-1.5 shadow-pop backdrop-blur-md">
+      <div className="mx-auto flex w-full max-w-md items-stretch gap-1 px-2 pt-1">
         {TABS.map((t) => {
           const active = matches(t, pathname);
           return (

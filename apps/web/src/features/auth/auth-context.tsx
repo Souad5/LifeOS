@@ -53,8 +53,10 @@ export function AuthProvider({
 }) {
   const qc = useQueryClient();
   const out = useMutation({
-    mutationFn: () => api("/auth/logout", { method: "POST" }),
-    onSettled: () => {
+    // The server call is best effort: the screen signs out at once, so a slow or dropped mobile connection
+    // can never leave the menu stuck. The server call has a short deadline and its result is not awaited.
+    mutationFn: () => api("/auth/logout", { method: "POST", timeoutMs: 5000 }),
+    onMutate: () => {
       setCsrfToken(null);
       forgetCachedData();
       // Drop everything private, but keep the session query itself: the app is watching it, and deleting
@@ -62,8 +64,9 @@ export function AuthProvider({
       qc.removeQueries({ predicate: (q) => q.queryKey[0] !== SESSION_KEY[0] });
       const signedOut: AuthSessionState = { authenticated: false, setupRequired: false };
       qc.setQueryData(SESSION_KEY, signedOut);
-      void qc.invalidateQueries({ queryKey: SESSION_KEY });
     },
+    // Errors are ignored on purpose: the user is already signed out on this device.
+    onError: () => undefined,
   });
   useEffect(() => applyTheme(state.preferences.theme), [state.preferences.theme]);
   return (

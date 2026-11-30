@@ -21,13 +21,16 @@ type Method = "GET" | "POST" | "PATCH" | "PUT" | "DELETE";
 
 export async function api<T>(
   path: string,
-  opts: { method?: Method; body?: unknown; headers?: Record<string, string> } = {},
+  opts: { method?: Method; body?: unknown; headers?: Record<string, string>; timeoutMs?: number } = {},
 ): Promise<T> {
   const method = opts.method ?? "GET";
   const headers: Record<string, string> = { Accept: "application/json", ...opts.headers };
   if (opts.body !== undefined) headers["Content-Type"] = "application/json";
   if (method !== "GET" && csrfToken) headers[CSRF_HEADER] = csrfToken;
 
+  // Optional deadline: on a weak mobile connection a request can hang without failing, which would leave the UI stuck.
+  const controller = opts.timeoutMs ? new AbortController() : undefined;
+  const timer = controller ? setTimeout(() => controller.abort(), opts.timeoutMs) : undefined;
   let res: Response;
   try {
     res = await fetch(`/api/v1${path}`, {
@@ -35,9 +38,12 @@ export async function api<T>(
       headers,
       credentials: "same-origin",
       body: opts.body !== undefined ? JSON.stringify(opts.body) : undefined,
+      signal: controller?.signal,
     });
   } catch {
     throw new ApiError("NETWORK_ERROR", "Can't reach the server. Check your connection and try again.", 0);
+  } finally {
+    clearTimeout(timer);
   }
 
   const json = (await res.json().catch(() => null)) as ({ data?: T } & Partial<ApiErrorBody>) | null;

@@ -74,6 +74,10 @@ model UserPreferences {
   timeFormat        TimeFormat      @default(H12) @map("time_format")
   theme             ThemePreference @default(LIGHT)
   officeDaysPerWeek Int             @default(3) @map("office_days_per_week")
+  /** Email me when something needs attention (bills due, overdue tasks or debts). */
+  attentionEmails   Boolean         @default(true) @map("attention_emails")
+  /** What was last emailed, so the same items are not sent again. Null when nothing needs attention. */
+  attentionEmailKey String?         @map("attention_email_key")
   updatedAt         DateTime        @updatedAt @map("updated_at") @db.Timestamptz
 
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)

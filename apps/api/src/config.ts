@@ -10,6 +10,8 @@ const envSchema = z.object({
   /** Sends password-reset codes via Resend (https://resend.com). Without both, codes are only printed in development. */
   RESEND_API_KEY: z.string().min(1).optional(),
   MAIL_FROM: z.string().min(3).optional(),
+  /** Bearer token that lets the scheduled attention-email job run. Without it the job is switched off. */
+  CRON_SECRET: z.string().min(16).optional(),
 });
 
 export type Config = z.infer<typeof envSchema> & { isProd: boolean };

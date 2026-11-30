@@ -17,6 +17,7 @@ import { officeRoutes } from "./modules/office/routes";
 import { projectRoutes } from "./modules/projects/routes";
 import { taskRoutes } from "./modules/tasks/routes";
 import { settingsRoutes } from "./modules/settings/routes";
+import { ATTENTION_EMAIL_PATH, attentionEmailHandler } from "./modules/attention/routes";
 
 export function createApp(ctx: AppContext, opts: Partial<AuthRouteOptions> = {}): Express {
   const app = express();
@@ -59,6 +60,8 @@ export function createApp(ctx: AppContext, opts: Partial<AuthRouteOptions> = {})
   api.use("/calendar", calendarRoutes(ctx));
   api.use("/office", officeRoutes(ctx));
 
+  // Scheduled job, secured by CRON_SECRET rather than a user session. Kept outside the CSRF-protected router.
+  app.get(ATTENTION_EMAIL_PATH, attentionEmailHandler(ctx));
   app.use("/api/v1", api);
   app.use(notFoundHandler);
   app.use(errorHandler);

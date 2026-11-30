@@ -36,6 +36,21 @@ function DialogOverlay({ className, ...props }: React.ComponentProps<typeof Dial
   );
 }
 
+/**
+ * Flattens fragments so a DialogHeader or DialogFooter inside a fragment is still found and pinned.
+ */
+function flattenChildren(children: React.ReactNode): React.ReactNode[] {
+  return React.Children.toArray(children).flatMap((child) =>
+    React.isValidElement(child) && child.type === React.Fragment
+      ? flattenChildren((child.props as { children?: React.ReactNode }).children)
+      : [child],
+  );
+}
+
+/**
+ * A dialog keeps its header and footer on screen and scrolls only the content between them. The header and
+ * footer are recognised as the DialogHeader and DialogFooter children; everything else goes in the scrolling body.
+ */
 function DialogContent({
   className,
   children,
@@ -44,18 +59,34 @@ function DialogContent({
 }: React.ComponentProps<typeof DialogPrimitive.Content> & {
   showCloseButton?: boolean;
 }) {
+  const parts = flattenChildren(children);
+  const header = parts.filter((c) => React.isValidElement(c) && c.type === DialogHeader);
+  const footer = parts.filter((c) => React.isValidElement(c) && c.type === DialogFooter);
+  const body = parts.filter((c) => !header.includes(c) && !footer.includes(c));
   return (
     <DialogPortal data-slot="dialog-portal">
       <DialogOverlay />
       <DialogPrimitive.Content
         data-slot="dialog-content"
         className={cn(
-          "fixed top-[50%] left-[50%] z-50 grid max-h-[calc(100dvh-2rem)] w-full max-w-[calc(100%-2rem)] translate-x-[-50%] translate-y-[-50%] gap-4 overflow-y-auto rounded-lg border bg-background p-6 shadow-lg duration-200 outline-none data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=closed]:zoom-out-95 data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=open]:zoom-in-95 sm:max-w-lg",
+          "fixed top-[50%] left-[50%] z-50 flex max-h-[calc(100dvh-2rem)] w-full max-w-[calc(100%-2rem)] translate-x-[-50%] translate-y-[-50%] flex-col overflow-hidden rounded-xl border border-border bg-surface shadow-pop duration-200 outline-none data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=closed]:zoom-out-95 data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=open]:zoom-in-95 sm:max-w-lg",
           className,
         )}
         {...props}
       >
-        {children}
+        {header.length > 0 && (
+          <div data-slot="dialog-fixed-header" className="shrink-0 border-b border-border px-6 py-4 pr-14">
+            {header}
+          </div>
+        )}
+        <div data-slot="dialog-body" className="grid min-h-0 flex-1 content-start gap-4 overflow-y-auto px-6 py-5">
+          {body}
+        </div>
+        {footer.length > 0 && (
+          <div data-slot="dialog-fixed-footer" className="shrink-0 border-t border-border px-6 py-4">
+            {footer}
+          </div>
+        )}
         {showCloseButton && (
           <DialogPrimitive.Close
             data-slot="dialog-close"

@@ -173,7 +173,7 @@ export function GoalsPage() {
       )}
 
       <Dialog open={creating} onOpenChange={setCreating}>
-        <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-lg">
+        <DialogContent className="sm:max-w-lg">
           <DialogHeader>
             <DialogTitle>New goal</DialogTitle>
             <DialogDescription>
@@ -191,7 +191,7 @@ export function GoalsPage() {
       </Dialog>
 
       <Dialog open={managing !== null} onOpenChange={(o) => !o && setManagingId(null)}>
-        <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-lg">
+        <DialogContent className="sm:max-w-lg">
           {managing && (
             <>
               <DialogHeader>

@@ -95,7 +95,7 @@ export function TransactionsPage() {
         accountId: accountId === "all" ? undefined : accountId,
         type: type === "all" ? undefined : type,
         ...range,
-        cursor: pageParam,
+        cursor: pageParam ?? undefined,
       }),
     getNextPageParam: (last) => last.nextCursor ?? undefined,
   });
@@ -374,7 +374,7 @@ export function TransactionsPage() {
       )}
 
       <Dialog open={form !== null} onOpenChange={(o) => !o && setForm(null)}>
-        <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-lg">
+        <DialogContent className="sm:max-w-lg">
           <DialogHeader>
             <DialogTitle>{form === "new" ? "Add transaction" : "Edit transaction"}</DialogTitle>
             <DialogDescription>
@@ -399,7 +399,7 @@ export function TransactionsPage() {
       </Dialog>
 
       <Dialog open={cats} onOpenChange={setCats}>
-        <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-lg">
+        <DialogContent className="sm:max-w-lg">
           <DialogHeader>
             <DialogTitle>Categories</DialogTitle>
             <DialogDescription>Used for transactions and budgets.</DialogDescription>

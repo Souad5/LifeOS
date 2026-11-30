@@ -34,7 +34,7 @@ export function CategoriesManager() {
   return (
     <div className="space-y-4">
       <form
-        className="grid gap-3 sm:grid-cols-[1fr_9rem_auto] sm:items-end"
+        className="grid gap-3 sm:grid-cols-[1fr_9rem_auto] sm:items-start"
         onSubmit={(e) => {
           e.preventDefault();
           if (!name.trim()) return setError("Required");
@@ -65,7 +65,7 @@ export function CategoriesManager() {
             />
           )}
         </Field>
-        <Button variant="raised" type="submit" loading={add.isPending}>
+        <Button type="submit" loading={add.isPending} className="w-full sm:mt-5 sm:w-auto">
           Add category
         </Button>
       </form>

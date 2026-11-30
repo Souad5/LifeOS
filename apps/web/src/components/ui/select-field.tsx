@@ -23,7 +23,7 @@ export const COMBOBOX_FROM = 7;
 type TriggerProps = Omit<ComponentProps<typeof SelectTrigger>, "children" | "onChange" | "value">;
 
 const TRIGGER_CLASS =
-  "flex h-9 w-full items-center justify-between gap-2 rounded-md border border-input bg-transparent px-3 py-2 text-sm whitespace-nowrap shadow-xs outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:cursor-not-allowed disabled:opacity-50 aria-invalid:border-destructive data-[placeholder]:text-muted-foreground dark:bg-input/30";
+  "flex h-11 w-full items-center justify-between md:h-9 gap-2 rounded-md border border-input bg-transparent px-3 py-2 text-sm whitespace-nowrap shadow-xs outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:cursor-not-allowed disabled:opacity-50 aria-invalid:border-destructive data-[placeholder]:text-muted-foreground dark:bg-input/30";
 
 /**
  * shadcn Select with a simple options API; lists longer than COMBOBOX_FROM open as a searchable combobox

@@ -355,7 +355,7 @@ export function RecurringPage() {
       )}
 
       <Dialog open={creating} onOpenChange={setCreating}>
-        <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-lg">
+        <DialogContent className="sm:max-w-lg">
           <DialogHeader>
             <DialogTitle>New monthly item</DialogTitle>
             <DialogDescription>It repeats every month on the day you choose.</DialogDescription>

@@ -525,7 +525,7 @@ export function HabitsPage() {
       )}
 
       <Dialog open={creating} onOpenChange={setCreating}>
-        <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-lg">
+        <DialogContent className="sm:max-w-lg">
           <DialogHeader>
             <DialogTitle>New habit</DialogTitle>
             <DialogDescription>Choose how you track it and which days it applies to.</DialogDescription>

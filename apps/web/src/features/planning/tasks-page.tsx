@@ -49,7 +49,7 @@ export function TasksPage() {
         overdue: status === "overdue" ? true : undefined,
         sort: "dueAt",
         groupRepeats: allRepeats ? undefined : true,
-        cursor: pageParam,
+        cursor: pageParam ?? undefined,
       }),
     getNextPageParam: (last) => last.nextCursor ?? undefined,
   });
@@ -279,7 +279,7 @@ export function TasksPage() {
       )}
 
       <Dialog open={editing !== null} onOpenChange={(o) => !o && setEditing(null)}>
-        <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-lg">
+        <DialogContent className="sm:max-w-lg">
           <DialogHeader>
             <DialogTitle>{editing === "new" ? "New task" : "Edit task"}</DialogTitle>
             <DialogDescription>Fields are saved together when you press Save.</DialogDescription>

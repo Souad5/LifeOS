@@ -336,7 +336,7 @@ export function DebtsPage() {
       )}
 
       <Dialog open={creating} onOpenChange={setCreating}>
-        <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-md">
+        <DialogContent className="sm:max-w-md">
           <DialogHeader>
             <DialogTitle>New debt</DialogTitle>
             <DialogDescription>Money you owe, or money someone owes you.</DialogDescription>
@@ -351,7 +351,7 @@ export function DebtsPage() {
         </DialogContent>
       </Dialog>
       <Dialog open={paying !== null} onOpenChange={(o) => !o && setPaying(null)}>
-        <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-md">
+        <DialogContent className="sm:max-w-md">
           <DialogHeader>
             <DialogTitle>Record payment</DialogTitle>
             <DialogDescription>

@@ -205,7 +205,7 @@ export function CalendarPage() {
       />
 
       <Dialog open={editing !== null} onOpenChange={(o) => !o && setEditing(null)}>
-        <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-lg">
+        <DialogContent className="sm:max-w-lg">
           <DialogHeader>
             <DialogTitle>{editing === "new" ? "New event" : "Edit event"}</DialogTitle>
             <DialogDescription>Times are in your time zone ({tz}).</DialogDescription>
@@ -230,7 +230,7 @@ export function CalendarPage() {
       </Dialog>
 
       <Dialog open={rescheduling !== null} onOpenChange={(o) => !o && setRescheduling(null)}>
-        <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-lg">
+        <DialogContent className="sm:max-w-lg">
           <DialogHeader>
             <DialogTitle>Reschedule task</DialogTitle>
             <DialogDescription>

@@ -55,7 +55,7 @@ export function AuthProvider({
   const out = useMutation({
     // The server call is best effort: the screen signs out at once, so a slow or dropped mobile connection
     // can never leave the menu stuck. The server call has a short deadline and its result is not awaited.
-    mutationFn: () => api("/auth/logout", { method: "POST", timeoutMs: 5000 }),
+    mutationFn: () => api("/auth/logout", { method: "POST", timeoutMs: 10000 }),
     onMutate: () => {
       setCsrfToken(null);
       forgetCachedData();

@@ -66,6 +66,14 @@ describe("login and sessions", () => {
     expect(wrong.body.error.message).toBe(unknown.body.error.message);
   });
 
+  it("signs in again even when an old session cookie is still sent without a CSRF token", async () => {
+    await makeUser();
+    const first = await request(app).post("/api/v1/auth/login").send(OWNER);
+    const staleCookie = cookieOf(first);
+    const again = await request(app).post("/api/v1/auth/login").set("Cookie", staleCookie).send(OWNER);
+    expect(again.status).toBe(200);
+  });
+
   it("logs in, exposes a CSRF token, and stores only a hash of the session token", async () => {
     const owner = await makeUser();
     const login = await request(app).post("/api/v1/auth/login").send(OWNER);

@@ -6,6 +6,7 @@ import { SESSION_COOKIE, findActiveSession } from "../modules/auth/sessions";
 import type { AppContext } from "./context";
 
 const SAFE_METHODS = new Set(["GET", "HEAD", "OPTIONS"]);
+const PRE_SESSION_PATHS = new Set(["/auth/login", "/auth/setup", "/auth/password/forgot", "/auth/password/reset"]);
 const LAST_SEEN_THROTTLE_MS = 5 * 60_000;
 
 /** Resolves the session cookie (if any) onto req.auth. Never rejects by itself. */
@@ -55,7 +56,9 @@ export const csrfProtection =
     if (origin && origin !== ctx.config.WEB_ORIGIN) {
       return next(new AppError("CSRF_FAILED", "Request origin not allowed"));
     }
-    if (req.auth) {
+    // Sign-in and password pages run before a new session exists. A leftover cookie from an old session
+    // (for example after a sign-out that never reached the server) must not block them.
+    if (req.auth && !PRE_SESSION_PATHS.has(req.path)) {
       const sent = req.get(CSRF_HEADER);
       if (!sent || !safeEqual(sent, req.auth.csrfToken)) {
         return next(new AppError("CSRF_FAILED", "Missing or invalid CSRF token"));

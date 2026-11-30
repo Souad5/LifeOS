@@ -5,6 +5,7 @@ export * from "./finance";
 export * from "./goals";
 export * from "./habits";
 export * from "./holidays";
+export * from "./office";
 export * from "./money";
 export * from "./planning";
 export * from "./recurring-finance";

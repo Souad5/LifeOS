@@ -7,6 +7,9 @@ const envSchema = z.object({
   SESSION_SECRET: z.string().min(32, "SESSION_SECRET must be at least 32 characters"),
   WEB_ORIGIN: z.string().url().default("http://localhost:5173"),
   SESSION_TTL_DAYS: z.coerce.number().int().positive().default(30),
+  /** Sends password-reset codes via Resend (https://resend.com). Without both, codes are only printed in development. */
+  RESEND_API_KEY: z.string().min(1).optional(),
+  MAIL_FROM: z.string().min(3).optional(),
 });
 
 export type Config = z.infer<typeof envSchema> & { isProd: boolean };

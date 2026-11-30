@@ -2,7 +2,7 @@ import { lazy, Suspense } from "react";
 import { Navigate, Route, Routes, useLocation } from "react-router-dom";
 import { ErrorBoundary } from "@/components/shared/error-boundary";
 import { FullPageError, FullPageLoading, useSessionState } from "@/features/auth/auth-context";
-import { LoginPage, SetupPage } from "@/features/auth/auth-pages";
+import { ForgotPasswordPage, LoginPage, SetupPage } from "@/features/auth/auth-pages";
 
 // The signed-in app is a separate chunk: visitors on the sign-in page never download it.
 const AuthedApp = lazy(() => import("./authed-app"));
@@ -26,6 +26,7 @@ export function App() {
       <ErrorBoundary resetKey={location.pathname}>
         <Routes>
           <Route path={open} element={s.setupRequired ? <SetupPage /> : <LoginPage />} />
+          {!s.setupRequired && <Route path="/forgot-password" element={<ForgotPasswordPage />} />}
           <Route path="*" element={<ToLogin to={open} />} />
         </Routes>
       </ErrorBoundary>

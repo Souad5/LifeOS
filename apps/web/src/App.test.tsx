@@ -308,7 +308,7 @@ describe("navbar and sidebar", () => {
     await screen.findByRole("navigation", { name: "Main" });
     const expected: Record<string, string[]> = {
       Overview: ["Dashboard"],
-      Plan: ["Today & Calendar", "Tasks & Projects", "Goals & Milestones", "Habits"],
+      Plan: ["Today & Calendar", "Tasks & Projects", "Goals & Milestones", "Habits", "Office attendance"],
       Money: ["Finance"],
       Insights: ["Analytics & Reports"],
       Preferences: ["Settings"],

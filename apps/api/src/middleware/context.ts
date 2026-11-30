@@ -1,9 +1,12 @@
 import type { Config } from "../config";
 import type { Db } from "../lib/db";
+import type { Mailer } from "../lib/mailer";
 
 export interface AppContext {
   config: Config;
   db: Db;
+  /** Defaults to the configured provider (see lib/mailer.ts). Tests pass a fake. */
+  mailer?: Mailer;
 }
 
 export interface AuthContext {

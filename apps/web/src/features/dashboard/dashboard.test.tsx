@@ -98,6 +98,16 @@ const evt = (over: Partial<EventDto>): EventDto => ({
   ...over,
 });
 
+const officeMonth = {
+  month: "2026-11",
+  today: "2026-11-27",
+  target: 3,
+  days: [],
+  weeks: [],
+  summary: { officeDays: 5, homeDays: 2, leaveDays: 0, weeksMet: 1, weeksCounted: 3 },
+  thisWeek: { start: "2026-11-22", end: "2026-11-28", office: 2, target: 3 },
+};
+
 function mockApi(
   tasks: TaskDto[],
   habits: HabitDto[],
@@ -107,6 +117,7 @@ function mockApi(
 ) {
   vi.spyOn(globalThis, "fetch").mockImplementation(async (input) => {
     const url = String(input);
+    if (url.includes("/office")) return json(officeMonth);
     if (url.includes("/finance/summary")) return json(finance);
     if (url.includes("/finance/debts")) return json(debts);
     if (url.includes("/calendar")) return json(calendar(events));
@@ -201,6 +212,17 @@ describe("DashboardPage", () => {
     expect(within(card).getByText(/Sat 28 Nov/)).toBeInTheDocument();
     expect(within(card).getByText("Eid")).toBeInTheDocument();
     expect(within(card).getByText(/All day/)).toBeInTheDocument();
+  });
+
+  it("shows the office days this week and this month, linking to attendance", async () => {
+    mockApi([], []);
+    renderPage();
+    const card = screen.getByRole("region", { name: "Office attendance" });
+    expect(await within(card).findByText("2 office days this week · 1 to reach 3")).toBeInTheDocument();
+    expect(within(card).getByText("5 office")).toBeInTheDocument();
+    expect(within(card).getByText("1 of 3")).toBeInTheDocument();
+    expect(within(card).getByRole("link", { name: /Open/ })).toHaveAttribute("href", "/attendance");
+    expect(screen.getByRole("link", { name: /Office this week/ })).toHaveAttribute("href", "/attendance");
   });
 
   it("shows friendly empty states instead of zeros or fake data", async () => {

@@ -22,6 +22,12 @@ enum ThemePreference {
   SYSTEM
 }
 
+enum OfficeStatus {
+  OFFICE
+  HOME
+  LEAVE
+}
+
 model User {
   id           String   @id @default(uuid()) @db.Uuid
   email        String   @unique
@@ -52,20 +58,23 @@ model User {
   debtPayments         DebtPayment[]
   savingsGoals         SavingsGoal[]
   savingsContributions SavingsContribution[]
+  officeDays           OfficeDay[]
+  passwordResetCodes   PasswordResetCode[]
 
   @@map("users")
 }
 
 model UserPreferences {
-  userId       String          @id @map("user_id") @db.Uuid
-  timezone     String          @default("Asia/Dhaka")
-  currency     String          @default("BDT")
-  weekStartsOn Int             @default(6) @map("week_starts_on") // 0=Sun .. 6=Sat
-  weekendDays  Int[]           @default([5, 6]) @map("weekend_days") // Friday and Saturday
-  dateFormat   String          @default("dd MMM yyyy") @map("date_format")
-  timeFormat   TimeFormat      @default(H12) @map("time_format")
-  theme        ThemePreference @default(LIGHT)
-  updatedAt    DateTime        @updatedAt @map("updated_at") @db.Timestamptz
+  userId            String          @id @map("user_id") @db.Uuid
+  timezone          String          @default("Asia/Dhaka")
+  currency          String          @default("BDT")
+  weekStartsOn      Int             @default(6) @map("week_starts_on") // 0=Sun .. 6=Sat
+  weekendDays       Int[]           @default([5, 6]) @map("weekend_days") // Friday and Saturday
+  dateFormat        String          @default("dd MMM yyyy") @map("date_format")
+  timeFormat        TimeFormat      @default(H12) @map("time_format")
+  theme             ThemePreference @default(LIGHT)
+  officeDaysPerWeek Int             @default(3) @map("office_days_per_week")
+  updatedAt         DateTime        @updatedAt @map("updated_at") @db.Timestamptz
 
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
@@ -83,6 +92,38 @@ model Holiday {
 
   @@unique([userId, date])
   @@map("holidays")
+}
+
+model OfficeDay {
+  id        String       @id @default(uuid()) @db.Uuid
+  userId    String       @map("user_id") @db.Uuid
+  date      DateTime     @db.Date
+  status    OfficeStatus
+  createdAt DateTime     @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt DateTime     @updatedAt @map("updated_at") @db.Timestamptz
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, date])
+  @@map("office_days")
+}
+
+/**
+ * A one-time code for resetting a forgotten password. Only a keyed hash of the code is stored.
+ */
+model PasswordResetCode {
+  id        String    @id @default(uuid()) @db.Uuid
+  userId    String    @map("user_id") @db.Uuid
+  codeHash  String    @map("code_hash")
+  attempts  Int       @default(0)
+  expiresAt DateTime  @map("expires_at") @db.Timestamptz
+  usedAt    DateTime? @map("used_at") @db.Timestamptz
+  createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("password_reset_codes")
 }
 
 model Session {
@@ -489,17 +530,17 @@ model RecurringTransaction {
 }
 
 model Budget {
-  id         String   @id @default(uuid()) @db.Uuid
-  userId     String   @map("user_id") @db.Uuid
-  month      String // YYYY-MM in the user's time zone
-  categoryId String   @map("category_id") @db.Uuid
-  limitMinor BigInt   @map("limit_minor")
+  id          String   @id @default(uuid()) @db.Uuid
+  userId      String   @map("user_id") @db.Uuid
+  month       String // YYYY-MM in the user's time zone
+  categoryId  String   @map("category_id") @db.Uuid
+  limitMinor  BigInt   @map("limit_minor")
   /// Applies to this month and every later month, until `repeatUntil` or a later budget for the category.
   repeats     Boolean  @default(false)
   /// Last month (YYYY-MM, inclusive) a repeating budget still applies to; null = no end.
   repeatUntil String?  @map("repeat_until")
-  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz
-  updatedAt  DateTime @updatedAt @map("updated_at") @db.Timestamptz
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt   DateTime @updatedAt @map("updated_at") @db.Timestamptz
 
   user     User            @relation(fields: [userId], references: [id], onDelete: Cascade)
   category FinanceCategory @relation(fields: [categoryId], references: [id], onDelete: Cascade)

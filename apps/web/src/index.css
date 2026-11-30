@@ -4,9 +4,9 @@
 
 /* ---------- Design tokens (light-first) ---------- */
 :root {
-  --bg: #faf9f7;
+  --bg: #f8f8fa;
   --surface: #ffffff;
-  --surface-muted: #f3f1ed;
+  --surface-muted: #f0f0f3;
   --border: #e3dfd7;
   --border-strong: #cfc9bd;
   --text: #1c1b19;

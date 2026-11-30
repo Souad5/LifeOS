@@ -1,6 +1,19 @@
 import { formatMoney, type HabitDto, type TaskDto } from "@lifeos/shared";
 import { useQuery } from "@tanstack/react-query";
-import { ArrowRight, Circle, CircleCheck, Flame } from "lucide-react";
+import {
+  AlertTriangle,
+  ArrowRight,
+  Building2,
+  CalendarDays,
+  Circle,
+  CircleCheck,
+  Flame,
+  ListChecks,
+  Receipt,
+  Repeat,
+  Wallet,
+  type LucideIcon,
+} from "lucide-react";
 import type { ReactNode } from "react";
 import { Link } from "react-router-dom";
 import { Meter } from "@/components/shared/meter";
@@ -12,6 +25,7 @@ import { time as fmtTime, shortDate } from "@/features/calendar/format";
 import { eventDates, addDays } from "@/lib/calendar";
 import { getSummary, listCategories, listDebts, listRecurring } from "@/features/finance/finance-api";
 import { listHabits } from "@/features/habits/habits-api";
+import { getOfficeMonth, officeKey } from "@/features/office/office-api";
 import { listTasks } from "@/features/planning/planning-api";
 import { isDebtOverdue, prettyDate } from "@/features/finance/overdue";
 import { todayIn, todayRange } from "@/lib/tz";
@@ -22,9 +36,13 @@ const time = (iso: string, tz: string) =>
     new Date(iso),
   );
 
-/** One dashboard section: title, optional count, a "view all" link, and loading / error / empty handled in one place. */
+/**
+ * One dashboard module: a heading, an optional count, a "view all" link, and loading / error / empty in one place.
+ * Modules are separated by hairlines rather than boxed, so the page reads as one calm column of information.
+ */
 function Widget({
   title,
+  icon: Icon,
   to,
   linkLabel,
   count,
@@ -33,6 +51,7 @@ function Widget({
   children,
 }: {
   title: string;
+  icon: LucideIcon;
   to: string;
   linkLabel: string;
   count?: number;
@@ -41,9 +60,12 @@ function Widget({
   children: ReactNode;
 }) {
   return (
-    <section aria-label={title} className="panel p-4 sm:p-5">
-      <div className="mb-3 flex items-center justify-between gap-3">
-        <h2 className="flex items-center gap-2 text-base font-semibold">
+    <section aria-label={title} className="rounded-2xl border border-border bg-surface p-5 shadow-[0_1px_2px_rgb(28_27_25/0.04)]">
+      <div className="mb-3 flex items-baseline justify-between gap-3">
+        <h2 className="flex items-center gap-2.5 text-base font-semibold tracking-tight">
+          <span className="grid size-7 place-items-center rounded-lg bg-primary/10 text-primary" aria-hidden>
+            <Icon className="size-3.5" />
+          </span>
           {title}
           {count !== undefined && count > 0 && (
             <span className="rounded-full bg-muted px-2 py-0.5 text-xs font-medium tabular-nums text-muted-foreground">
@@ -59,53 +81,63 @@ function Widget({
         </Link>
       </div>
       {state.isPending && (
-        <div className="space-y-2" aria-busy="true">
+        <div className="space-y-2.5" aria-busy="true">
           <Skeleton className="h-5" />
           <Skeleton className="h-5" />
         </div>
       )}
       {state.isError && <ErrorState error={state.error} onRetry={() => void state.refetch()} />}
       {!state.isPending && !state.isError && empty.when && (
-        <p className="py-2 text-sm text-muted-foreground">{empty.title}</p>
+        <p className="py-1 text-sm text-muted-foreground">{empty.title}</p>
       )}
       {!state.isPending && !state.isError && !empty.when && children}
     </section>
   );
 }
 
-/** One segment of the "Today" strip: a label, a plain-text fraction, and a thin bar. */
-function Progress({
+/** One figure in the top strip: a label, the number, and a thin bar. The whole figure links to its module. */
+function Glance({
   label,
-  done,
-  total,
-  unit,
+  icon: Icon,
+  value,
+  meter,
+  tone = "accent",
   loading,
   to,
+  alert,
+  delay,
 }: {
   label: string;
-  done: number;
-  total: number;
-  unit: string;
+  icon: LucideIcon;
+  value: string;
+  meter: number;
+  tone?: "accent" | "muted" | "danger";
   loading: boolean;
   to: string;
+  alert?: boolean;
+  delay: number;
 }) {
   return (
-    <Link to={to} className="-m-1 block rounded-lg p-1 transition-colors hover:bg-muted/60">
-      <div className="mb-2 flex items-baseline justify-between gap-2">
-        <span className="text-sm font-medium">{label}</span>
-        {loading ? (
-          <Skeleton className="h-4 w-16" />
-        ) : (
-          <span className="text-sm tabular-nums text-muted-foreground">
-            {total === 0 ? `No ${unit} today` : `${done} / ${total}`}
-          </span>
-        )}
-      </div>
-      <Meter
-        value={total === 0 ? 0 : done / total}
-        tone={total > 0 && done === total ? "accent" : "muted"}
-        label={`${label} progress`}
-      />
+    <Link
+      to={to}
+      style={{ animationDelay: `${delay}ms` }}
+      className="group flex min-w-0 animate-[fade-in_500ms_ease-out_both] flex-col gap-3 rounded-2xl border border-border bg-surface p-4 shadow-[0_1px_2px_rgb(28_27_25/0.04)] transition-[transform,box-shadow,border-color] duration-300 hover:-translate-y-0.5 hover:border-border hover:shadow-[0_8px_24px_-12px_rgb(28_27_25/0.18)] motion-reduce:transition-none motion-reduce:hover:translate-y-0 sm:p-5"
+    >
+      <span
+        className={`grid size-8 place-items-center rounded-xl ${alert ? "bg-destructive/10 text-destructive" : "bg-primary/10 text-primary"}`}
+        aria-hidden
+      >
+        <Icon className="size-4" />
+      </span>
+      <span className="-mt-2 text-sm font-medium text-muted-foreground">{label}</span>
+      {loading ? (
+        <Skeleton className="h-8 w-24" />
+      ) : (
+        <span className={`text-3xl font-semibold tracking-tight tabular-nums ${alert ? "text-destructive" : ""}`}>
+          {value}
+        </span>
+      )}
+      <Meter value={loading ? 0 : meter} tone={loading ? "muted" : tone} label={`${label} progress`} />
     </Link>
   );
 }
@@ -148,12 +180,15 @@ export function DashboardPage() {
   const categoriesQ = useQuery({ queryKey: ["finance", "categories"], queryFn: () => listCategories() });
   const categoryName = (id: string) =>
     (Array.isArray(categoriesQ.data) ? categoriesQ.data : []).find((c) => c.id === id)?.name ?? "Budget";
+  const officeQ = useQuery({ queryKey: officeKey(month), queryFn: () => getOfficeMonth(month) });
+  // A module that can't read its data shows nothing rather than breaking the whole page.
+  const office = officeQ.data?.thisWeek && officeQ.data.summary ? officeQ.data : undefined;
 
   const overdueDebts = Array.isArray(debtsQ.data)
     ? debtsQ.data.filter((d) => isDebtOverdue(d, todayDate))
     : [];
   const overdueTasks = overdueQ.data?.items ?? [];
-  // One state for the Overdue box: loading until both lists arrive, failed if either does.
+  // One state for the Overdue module: loading until both lists arrive, failed if either does.
   const overdueState = {
     isPending: overdueQ.isPending || debtsQ.isPending,
     isError: overdueQ.isError || debtsQ.isError,
@@ -183,52 +218,53 @@ export function DashboardPage() {
     <>
       <PageHeader title={name ? `Hello, ${name}` : "Dashboard"} description={dateLabel} />
 
-      {/* Day at a glance: progress on today's tasks and habits, and whether anything needs attention. */}
-      <section aria-label="Today at a glance" className="panel mb-4 grid gap-4 p-4 sm:grid-cols-3 sm:p-5">
-        <Progress
-          label="Tasks"
-          done={doneToday}
-          total={today.length}
-          unit="tasks"
+      {/* At a glance: how today is going, and what is past due. */}
+      <section aria-label="Today at a glance" className="mb-10 grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
+        <Glance
+          label="Tasks today"
+          icon={ListChecks}
+          delay={0}
+          value={today.length === 0 ? "None" : `${doneToday} of ${today.length}`}
+          meter={today.length === 0 ? 0 : doneToday / today.length}
           loading={todayQ.isPending}
           to="/tasks"
         />
-        <Progress
-          label="Habits"
-          done={habitsDone}
-          total={scheduled.length}
-          unit="habits"
+        <Glance
+          label="Habits today"
+          icon={Repeat}
+          delay={60}
+          value={scheduled.length === 0 ? "None" : `${habitsDone} of ${scheduled.length}`}
+          meter={scheduled.length === 0 ? 0 : habitsDone / scheduled.length}
           loading={habitsQ.isPending}
           to="/habits"
         />
-        <Link
+        <Glance
+          label="Office this week"
+          icon={Building2}
+          delay={120}
+          value={office ? `${office.thisWeek.office} of ${office.thisWeek.target}` : "—"}
+          meter={office && office.thisWeek.target > 0 ? office.thisWeek.office / office.thisWeek.target : 0}
+          loading={officeQ.isPending}
+          to="/attendance"
+        />
+        <Glance
+          label="Past due"
+          icon={AlertTriangle}
+          delay={180}
+          value={overdueState.isPending ? "—" : overdueCount === 0 ? "None" : String(overdueCount)}
+          meter={overdueCount > 0 ? 1 : 0}
+          tone={overdueCount > 0 ? "danger" : "muted"}
+          alert={overdueCount > 0}
+          loading={overdueState.isPending}
           to="/tasks?filter=overdue"
-          className="-m-1 block rounded-lg p-1 transition-colors hover:bg-muted/60"
-        >
-          <div className="mb-2 flex items-baseline justify-between gap-2">
-            <span className="text-sm font-medium">Needs attention</span>
-            {overdueState.isPending ? (
-              <Skeleton className="h-4 w-16" />
-            ) : (
-              <span
-                className={`text-sm tabular-nums ${overdueCount > 0 ? "font-medium text-destructive" : "text-muted-foreground"}`}
-              >
-                {overdueCount > 0 ? `${overdueCount} past due` : "All clear"}
-              </span>
-            )}
-          </div>
-          <Meter
-            value={overdueCount > 0 ? 1 : 0}
-            tone={overdueCount > 0 ? "danger" : "muted"}
-            label="Items past due"
-          />
-        </Link>
+        />
       </section>
 
-      <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_21rem]">
+      <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.05fr)] lg:gap-6">
         <div className="space-y-4">
           <Widget
             title="Overdue"
+            icon={AlertTriangle}
             to="/tasks?filter=overdue"
             linkLabel="Review"
             count={overdueCount}
@@ -237,10 +273,7 @@ export function DashboardPage() {
           >
             <ul className="divide-y divide-border">
               {overdueTasks.map((t) => (
-                <li
-                  key={t.id}
-                  className="flex items-center justify-between gap-3 py-2.5 first:pt-0 last:pb-0"
-                >
+                <li key={t.id} className="flex items-center justify-between gap-3 py-2.5 first:pt-0 last:pb-0">
                   <span className="font-medium">{t.title}</span>
                   <span className="shrink-0 text-sm text-destructive">
                     Due{" "}
@@ -272,13 +305,14 @@ export function DashboardPage() {
 
           <Widget
             title="Today's tasks"
+            icon={ListChecks}
             to="/tasks"
             linkLabel="All tasks"
             count={today.length}
             state={todayQ}
             empty={{ when: today.length === 0, title: "Nothing due today" }}
           >
-            <p className="mb-2 text-sm text-muted-foreground">
+            <p className="mb-1 text-sm text-muted-foreground">
               {doneToday} of {today.length} done
             </p>
             <ul className="divide-y divide-border">
@@ -286,15 +320,13 @@ export function DashboardPage() {
                 const done = t.status === "completed";
                 const priority = PRIORITY_LABEL[t.priority];
                 return (
-                  <li key={t.id} className="flex items-center gap-3 py-2.5 first:pt-1.5 last:pb-0">
+                  <li key={t.id} className="flex items-center gap-3 py-2.5 first:pt-1 last:pb-0">
                     {done ? (
                       <CircleCheck className="size-4.5 shrink-0 text-primary" aria-label="Completed" />
                     ) : (
                       <Circle className="size-4.5 shrink-0 text-muted-foreground/60" aria-label="Open" />
                     )}
-                    <span
-                      className={`min-w-0 flex-1 ${done ? "text-muted-foreground line-through" : "font-medium"}`}
-                    >
+                    <span className={`min-w-0 flex-1 ${done ? "text-muted-foreground line-through" : "font-medium"}`}>
                       {t.title}
                     </span>
                     {priority && !done && (
@@ -303,9 +335,7 @@ export function DashboardPage() {
                       </span>
                     )}
                     {t.dueAt && (
-                      <span className="shrink-0 text-sm tabular-nums text-muted-foreground">
-                        {time(t.dueAt, tz)}
-                      </span>
+                      <span className="shrink-0 text-sm tabular-nums text-muted-foreground">{time(t.dueAt, tz)}</span>
                     )}
                   </li>
                 );
@@ -315,31 +345,27 @@ export function DashboardPage() {
 
           <Widget
             title="Habits today"
+            icon={Repeat}
             to="/habits"
             linkLabel="Check in"
             count={scheduled.length}
             state={habitsQ}
             empty={{ when: scheduled.length === 0, title: "No habits scheduled today" }}
           >
-            <p className="mb-2 text-sm text-muted-foreground">
+            <p className="mb-1 text-sm text-muted-foreground">
               {habitsDone} of {scheduled.length} done
             </p>
             <ul className="divide-y divide-border">
               {scheduled.map((h) => {
                 const done = h.todayLog?.status === "completed";
                 return (
-                  <li key={h.id} className="flex items-center gap-3 py-2.5 first:pt-1.5 last:pb-0">
+                  <li key={h.id} className="flex items-center gap-3 py-2.5 first:pt-1 last:pb-0">
                     {done ? (
                       <CircleCheck className="size-4.5 shrink-0 text-primary" aria-label="Done today" />
                     ) : (
-                      <Circle
-                        className="size-4.5 shrink-0 text-muted-foreground/60"
-                        aria-label="Not done yet"
-                      />
+                      <Circle className="size-4.5 shrink-0 text-muted-foreground/60" aria-label="Not done yet" />
                     )}
-                    <span
-                      className={`min-w-0 flex-1 ${done ? "text-muted-foreground line-through" : "font-medium"}`}
-                    >
+                    <span className={`min-w-0 flex-1 ${done ? "text-muted-foreground line-through" : "font-medium"}`}>
                       {h.title}
                     </span>
                     {h.stats.currentStreak > 0 && (
@@ -357,7 +383,43 @@ export function DashboardPage() {
 
         <div className="space-y-4">
           <Widget
+            title="Office attendance"
+            icon={Building2}
+            to="/attendance"
+            linkLabel="Open"
+            state={officeQ}
+            empty={{ when: false, title: "" }}
+          >
+            {office && (
+              <div className="space-y-3">
+                <p className="text-sm text-muted-foreground">
+                  {office.thisWeek.office === 1 ? "1 office day" : `${office.thisWeek.office} office days`} this week
+                  {office.thisWeek.office < office.thisWeek.target &&
+                    ` · ${office.thisWeek.target - office.thisWeek.office} to reach ${office.thisWeek.target}`}
+                </p>
+                <dl className="grid grid-cols-3 gap-2 text-sm">
+                  <div className="min-w-0">
+                    <dt className="text-xs text-muted-foreground">This month</dt>
+                    <dd className="font-semibold tabular-nums">{office.summary.officeDays} office</dd>
+                  </div>
+                  <div className="min-w-0">
+                    <dt className="text-xs text-muted-foreground">On target</dt>
+                    <dd className="font-semibold tabular-nums">
+                      {office.summary.weeksMet} of {office.summary.weeksCounted}
+                    </dd>
+                  </div>
+                  <div className="min-w-0">
+                    <dt className="text-xs text-muted-foreground">Home</dt>
+                    <dd className="font-semibold tabular-nums">{office.summary.homeDays}</dd>
+                  </div>
+                </dl>
+              </div>
+            )}
+          </Widget>
+
+          <Widget
             title="Money this month"
+            icon={Wallet}
             to="/finance/overview"
             linkLabel="Finance"
             state={moneyQ}
@@ -371,28 +433,22 @@ export function DashboardPage() {
                 {[
                   ["Income", moneyQ.data.incomeMinor, "text-success"],
                   ["Expenses", moneyQ.data.expensesMinor, ""],
-                  [
-                    "Net",
-                    moneyQ.data.netCashFlowMinor,
-                    moneyQ.data.netCashFlowMinor < 0 ? "text-destructive" : "",
-                  ],
+                  ["Net", moneyQ.data.netCashFlowMinor, moneyQ.data.netCashFlowMinor < 0 ? "text-destructive" : ""],
                 ].map(([label, v, tone]) => (
                   <div key={label as string} className="min-w-0">
                     <dt className="text-xs text-muted-foreground">{label}</dt>
-                    <dd className={`truncate font-semibold tabular-nums ${tone}`}>
-                      {formatMoney(v as number)}
-                    </dd>
+                    <dd className={`truncate font-semibold tabular-nums ${tone}`}>{formatMoney(v as number)}</dd>
                   </div>
                 ))}
               </dl>
             )}
             {budgets.length > 0 && (
-              <div className="mt-4 space-y-3 border-t border-border pt-4">
+              <div className="mt-5 space-y-3">
                 <h3 className="text-sm font-medium">Budgets</h3>
                 <ul className="space-y-3">
                   {budgets.slice(0, 4).map((b) => (
                     <li key={b.categoryId}>
-                      <div className="mb-1 flex items-baseline justify-between gap-2 text-sm">
+                      <div className="mb-1.5 flex items-baseline justify-between gap-2 text-sm">
                         <span className="min-w-0 truncate">{categoryName(b.categoryId)}</span>
                         <span className="shrink-0 tabular-nums text-muted-foreground">
                           {b.percentUsed === null ? "No limit" : `${Math.round(b.percentUsed * 100)}% used`}
@@ -403,7 +459,7 @@ export function DashboardPage() {
                         tone={b.state === "over" ? "danger" : b.state === "warning" ? "warning" : "accent"}
                         label={`${categoryName(b.categoryId)} budget used`}
                       />
-                      <p className="mt-1 text-xs tabular-nums text-muted-foreground">
+                      <p className="mt-1.5 text-xs tabular-nums text-muted-foreground">
                         {formatMoney(b.spentMinor)} of {formatMoney(b.limitMinor)}
                         {b.remainingMinor < 0 ? ` · ${formatMoney(-b.remainingMinor)} over` : ""}
                       </p>
@@ -413,7 +469,7 @@ export function DashboardPage() {
               </div>
             )}
             {moneyQ.data && moneyQ.data.budgets.some((b) => b.state === "over") && (
-              <p className="mt-3 text-sm font-medium text-destructive">
+              <p className="mt-4 text-sm font-medium text-destructive">
                 {moneyQ.data.budgets.filter((b) => b.state === "over").length} budget over limit
               </p>
             )}
@@ -426,6 +482,7 @@ export function DashboardPage() {
 
           <Widget
             title="Upcoming events"
+            icon={CalendarDays}
             to="/calendar"
             linkLabel="Calendar"
             state={eventsQ}
@@ -433,15 +490,10 @@ export function DashboardPage() {
           >
             <ul className="divide-y divide-border">
               {upcoming.slice(0, 6).map(({ e, d }) => (
-                <li
-                  key={`${e.id}-${d}`}
-                  className="flex items-start justify-between gap-3 py-2.5 first:pt-0 last:pb-0"
-                >
+                <li key={`${e.id}-${d}`} className="flex items-start justify-between gap-3 py-2.5 first:pt-0 last:pb-0">
                   <span className="min-w-0">
                     <span className="font-medium">{e.title}</span>
-                    {e.location && (
-                      <span className="block truncate text-sm text-muted-foreground">{e.location}</span>
-                    )}
+                    {e.location && <span className="block truncate text-sm text-muted-foreground">{e.location}</span>}
                   </span>
                   <span className="shrink-0 text-right text-sm tabular-nums text-muted-foreground">
                     {shortDate(d)}
@@ -455,6 +507,7 @@ export function DashboardPage() {
 
           <Widget
             title="Bills and salary due"
+            icon={Receipt}
             to="/finance/recurring"
             linkLabel="Recurring"
             count={dueBills.length}
@@ -463,10 +516,7 @@ export function DashboardPage() {
           >
             <ul className="divide-y divide-border">
               {dueBills.map((r) => (
-                <li
-                  key={r.id}
-                  className="flex items-center justify-between gap-3 py-2.5 first:pt-0 last:pb-0"
-                >
+                <li key={r.id} className="flex items-center justify-between gap-3 py-2.5 first:pt-0 last:pb-0">
                   <span className="min-w-0 truncate font-medium">{r.description}</span>
                   <span
                     className={`shrink-0 text-sm tabular-nums ${r.type === "income" ? "text-success" : "text-muted-foreground"}`}

@@ -23,6 +23,8 @@ const loadGoalsPage = () => import("@/features/goals/goals-page");
 const GoalsPage = lazyNamed(loadGoalsPage, "GoalsPage");
 const loadHabitsPage = () => import("@/features/habits/habits-page");
 const HabitsPage = lazyNamed(loadHabitsPage, "HabitsPage");
+const loadOfficePage = () => import("@/features/office/office-page");
+const OfficePage = lazyNamed(loadOfficePage, "OfficePage");
 const loadSettingsPage = () => import("@/features/settings/settings-page");
 const SettingsPage = lazyNamed(loadSettingsPage, "SettingsPage");
 const loadFinanceLayout = () => import("@/features/finance/finance-layout");
@@ -105,6 +107,7 @@ export default function AuthedApp({ state }: { state: Extract<AuthSessionState, 
             </Route>
             <Route path="goals" element={<GoalsPage />} />
             <Route path="habits" element={<HabitsPage />} />
+            <Route path="attendance" element={<OfficePage />} />
             <Route path="reports" element={<ReportsPage />} />
             <Route path="settings/*" element={<SettingsPage />} />
             <Route path="*" element={<NotFoundPage />} />

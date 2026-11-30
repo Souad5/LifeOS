@@ -2,13 +2,17 @@ import { Router, type Response } from "express";
 import rateLimit from "express-rate-limit";
 import {
   changePasswordSchema,
+  forgotPasswordSchema,
   loginSchema,
+  resetPasswordSchema,
   setupSchema,
   type ApiErrorBody,
   type AuthSessionState,
 } from "@lifeos/shared";
 import { asyncHandler, ok, parseWith } from "../../lib/http";
 import { notFound } from "../../lib/errors";
+import { logger } from "../../lib/logger";
+import { createMailer } from "../../lib/mailer";
 import { requireAuth } from "../../middleware/auth";
 import type { AppContext } from "../../middleware/context";
 import { getPreferences } from "../settings/service";
@@ -21,6 +25,7 @@ export interface AuthRouteOptions {
 
 export function authRoutes(ctx: AppContext, opts: AuthRouteOptions) {
   const router = Router();
+  const mailer = ctx.mailer ?? createMailer(ctx.config);
 
   const limiter = rateLimit({
     windowMs: opts.loginRateLimit.windowMs,
@@ -143,6 +148,31 @@ export function authRoutes(ctx: AppContext, opts: AuthRouteOptions) {
       );
       setCookie(res, token, expiresAt);
       ok(res, { changed: true });
+    }),
+  );
+
+  // Always the same answer, so the form can't be used to find out which emails have accounts.
+  router.post(
+    "/password/forgot",
+    limiter,
+    asyncHandler(async (req, res) => {
+      const { email } = parseWith(forgotPasswordSchema, req.body);
+      try {
+        await svc.requestPasswordReset(ctx.db, mailer, ctx.config.SESSION_SECRET, ctx.config.WEB_ORIGIN, email);
+      } catch (err) {
+        logger.error({ err: (err as Error).message }, "Password reset email failed");
+      }
+      ok(res, { sent: true });
+    }),
+  );
+
+  router.post(
+    "/password/reset",
+    limiter,
+    asyncHandler(async (req, res) => {
+      const input = parseWith(resetPasswordSchema, req.body);
+      await svc.resetPassword(ctx.db, ctx.config.SESSION_SECRET, input);
+      ok(res, { reset: true });
     }),
   );
 

@@ -3,6 +3,7 @@ import {
   CalendarDays,
   LayoutDashboard,
   ListChecks,
+  Building2,
   Repeat,
   Settings,
   Target,
@@ -34,6 +35,7 @@ export const NAV_GROUPS: NavGroup[] = [
       { to: "/tasks", label: "Tasks & Projects", icon: ListChecks, also: ["/projects"] },
       { to: "/goals", label: "Goals & Milestones", icon: Target },
       { to: "/habits", label: "Habits", icon: Repeat },
+      { to: "/attendance", label: "Office attendance", icon: Building2 },
     ],
   },
   {

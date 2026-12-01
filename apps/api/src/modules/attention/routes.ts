@@ -3,6 +3,7 @@ import type { Request, Response } from "express";
 import type { AppContext } from "../../middleware/context";
 import { createMailer } from "../../lib/mailer";
 import { sendAttentionEmails } from "./service";
+import { sendMissedLogReminders } from "./reminders";
 
 export const ATTENTION_EMAIL_PATH = "/api/v1/internal/attention-emails";
 
@@ -31,6 +32,7 @@ export function attentionEmailHandler(ctx: AppContext) {
     }
     const mailer = ctx.mailer ?? createMailer(ctx.config);
     const result = await sendAttentionEmails({ db: ctx.db, mailer, webOrigin: ctx.config.WEB_ORIGIN });
-    res.json({ data: result });
+    const reminders = await sendMissedLogReminders({ db: ctx.db, mailer, webOrigin: ctx.config.WEB_ORIGIN });
+    res.json({ data: result, reminders });
   };
 }

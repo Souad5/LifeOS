@@ -12,6 +12,7 @@ import { goalRoutes } from "./modules/goals/routes";
 import { exportRoutes } from "./modules/export/routes";
 import { reportRoutes } from "./modules/reports/routes";
 import { habitRoutes } from "./modules/habits/routes";
+import { travelRoutes } from "./modules/travel/routes";
 import { holidayRoutes } from "./modules/holidays/routes";
 import { officeRoutes } from "./modules/office/routes";
 import { projectRoutes } from "./modules/projects/routes";
@@ -52,6 +53,7 @@ export function createApp(ctx: AppContext, opts: Partial<AuthRouteOptions> = {})
   api.use("/projects", projectRoutes(ctx));
   api.use("/tasks", taskRoutes(ctx));
   api.use("/habits", habitRoutes(ctx));
+  api.use("/travel", travelRoutes(ctx));
   api.use("/reports", reportRoutes(ctx));
   api.use("/export", exportRoutes(ctx));
   api.use("/holidays", holidayRoutes(ctx));

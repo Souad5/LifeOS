@@ -44,6 +44,7 @@ model User {
   taskSeries           TaskSeries[]
   tasks                Task[]
   habits               Habit[]
+  visitedDistricts     VisitedDistrict[]
   habitLogs            HabitLog[]
   goals                Goal[]
   milestones           Milestone[]
@@ -62,6 +63,19 @@ model User {
   passwordResetCodes   PasswordResetCode[]
 
   @@map("users")
+}
+
+model VisitedDistrict {
+  id           String   @id @default(uuid()) @db.Uuid
+  userId       String   @map("user_id") @db.Uuid
+  districtCode String   @map("district_code")
+  visitedAt    DateTime @default(now()) @map("visited_at") @db.Timestamptz
+  createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, districtCode])
+  @@map("visited_districts")
 }
 
 model UserPreferences {

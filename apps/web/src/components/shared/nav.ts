@@ -5,6 +5,7 @@ import {
   ListChecks,
   Building2,
   Repeat,
+  Map as MapIcon,
   Settings,
   Target,
   Wallet,
@@ -36,6 +37,7 @@ export const NAV_GROUPS: NavGroup[] = [
       { to: "/goals", label: "Goals & Milestones", icon: Target },
       { to: "/habits", label: "Habits", icon: Repeat },
       { to: "/attendance", label: "Office attendance", icon: Building2 },
+      { to: "/travel", label: "Travel map", icon: MapIcon },
     ],
   },
   {

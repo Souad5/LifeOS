@@ -1,6 +1,6 @@
 import type { HabitDto, HabitLogStatus } from "@lifeos/shared";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Check, Flame, Minus, Plus, SkipForward, Trash2, Undo2, X, Repeat } from "lucide-react";
+import { Check, Flame, History, Minus, Plus, SkipForward, Trash2, Undo2, X, Repeat } from "lucide-react";
 import { useCallback, useState } from "react";
 import { toast } from "sonner";
 import { EmptyState, ErrorState, PageHeader } from "@/components/shared/page";
@@ -17,6 +17,7 @@ import { ApiError } from "@/lib/api";
 import { applyOptimistic, mapList, settle } from "@/lib/optimistic";
 import { withLog } from "./habit-log";
 import { HabitForm } from "./habit-form";
+import { HabitHistory } from "./habit-history";
 import { deleteHabit, listHabits, logHabit, unlogHabit } from "./habits-api";
 
 const fail = (e: unknown) => toast.error(e instanceof ApiError ? e.message : "Something went wrong");
@@ -374,6 +375,7 @@ function TodayControl({ h }: { h: HabitDto }) {
 
 function HabitRow({ h, onDelete }: { h: HabitDto; onDelete: () => void }) {
   const { log, busy } = useLogDay(h);
+  const [historyOpen, setHistoryOpen] = useState(false);
   const canSkip = h.todayScheduled && !h.todayLog;
   // One checkbox sits inline beside the title, like a to-do; several go on their own line below it.
   const inline =
@@ -399,11 +401,20 @@ function HabitRow({ h, onDelete }: { h: HabitDto; onDelete: () => void }) {
             {scheduleLabel(h)}
             {h.targetValue && h.targetValue > 1 ? ` · Goal ${h.targetValue} ${unitOf(h)} a day` : ""}
           </p>
+          <p className="text-xs text-muted-foreground/80">
+            Started{" "}
+            {new Date(`${h.startDate}T00:00:00`).toLocaleDateString(undefined, {
+              day: "numeric",
+              month: "short",
+              year: "numeric",
+            })}
+          </p>
           {!inline && <TodayControl h={h} />}
         </div>
         <RowMenu
           label={h.title}
           actions={[
+            { label: "View history", icon: History, onSelect: () => setHistoryOpen(true) },
             ...(canSkip
               ? [
                   {
@@ -417,6 +428,7 @@ function HabitRow({ h, onDelete }: { h: HabitDto; onDelete: () => void }) {
           ]}
         />
       </div>
+      <HabitHistory h={h} open={historyOpen} onOpenChange={setHistoryOpen} />
       <div className={inline ? "sm:pl-12 md:pl-10" : ""}>
         <WeekStrip h={h} />
         <p className="mt-2 text-sm text-muted-foreground">

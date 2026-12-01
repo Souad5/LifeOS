@@ -21,6 +21,8 @@ export function HabitForm({ onSaved, onClose }: { onSaved: () => void; onClose: 
   const qc = useQueryClient();
   const key = useRef(crypto.randomUUID()).current; // retries can't create a duplicate
   const [title, setTitle] = useState("");
+  // Local calendar day (YYYY-MM-DD). Set it earlier to start a habit from a past date.
+  const [startDate, setStartDate] = useState(() => new Date().toLocaleDateString("en-CA"));
   const [type, setType] = useState<(typeof HABIT_TRACKING)[number]>("yes_no");
   const [target, setTarget] = useState("");
   const [unit, setUnit] = useState("");
@@ -32,6 +34,7 @@ export function HabitForm({ onSaved, onClose }: { onSaved: () => void; onClose: 
 
   const build = (): CreateHabitInput => ({
     title,
+    startDate,
     trackingType: type,
     ...(type !== "yes_no" && target ? { targetValue: Number(target) } : {}),
     ...(type === "quantity" ? { unit: unit.trim() || "times" } : {}),
@@ -82,6 +85,21 @@ export function HabitForm({ onSaved, onClose }: { onSaved: () => void; onClose: 
               setTitle(e.target.value);
               setErrors((x) => ({ ...x, title: e.target.value.trim() ? "" : "Required" }));
             }}
+          />
+        )}
+      </Field>
+      <Field
+        label="Start date"
+        error={errors.startDate}
+        hint="Pick an earlier date to add a habit you already do and see its history from then."
+      >
+        {(p) => (
+          <Input
+            {...p}
+            type="date"
+            value={startDate}
+            max={new Date().toLocaleDateString("en-CA")}
+            onChange={(e) => setStartDate(e.target.value)}
           />
         )}
       </Field>

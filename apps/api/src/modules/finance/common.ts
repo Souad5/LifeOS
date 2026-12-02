@@ -14,6 +14,7 @@ export const SIGN: Record<DbTxType, 1 | -1> = {
   TRANSFER_IN: 1,
   DEBT_PAYMENT_OUT: -1,
   DEBT_PAYMENT_IN: 1,
+  BORROWED: 1,
 };
 
 export const lowerType = (t: DbTxType): TxType => t.toLowerCase() as TxType;

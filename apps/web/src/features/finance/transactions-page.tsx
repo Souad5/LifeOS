@@ -40,6 +40,7 @@ const TYPE_LABEL: Record<string, string> = {
   transfer_in: "Transfer",
   debt_payment_out: "Debt payment",
   debt_payment_in: "Debt payment",
+  borrowed: "Borrowed",
 };
 const TYPE_FILTER = [
   { value: "all", label: "All types" },
@@ -48,6 +49,7 @@ const TYPE_FILTER = [
   { value: "refund", label: "Refunds" },
   { value: "transfer", label: "Transfers" },
   { value: "debt_payment", label: "Debt payments" },
+  { value: "borrowed", label: "Borrowed" },
 ];
 
 /** Instants for the start of a month and the start of the next, in the user's time zone. */
@@ -106,7 +108,8 @@ export function TransactionsPage() {
     queryFn: () => getSummary(month),
     enabled: month !== "all",
   });
-  const acctName = (id: string | null) => accounts.data?.find((a) => a.id === id)?.name ?? "Account";
+  const acctName = (id: string | null) =>
+    id === null ? "No account" : (accounts.data?.find((a) => a.id === id)?.name ?? "Account");
   const catName = (id: string | null) => categories.data?.find((c) => c.id === id)?.name;
 
   const del = useMutation({
@@ -169,7 +172,7 @@ export function TransactionsPage() {
             <p className="truncate font-medium">{label(t)}</p>
             <p className="truncate text-xs text-muted-foreground">
               <span className="md:hidden">
-                {[shortDay(t.occurredAt), acctName(t.accountId), secondary].filter(Boolean).join(" · ")}
+                {[shortDay(t.occurredAt), t.accountId ? acctName(t.accountId) : null, secondary].filter(Boolean).join(" · ")}
               </span>
               <span className="hidden md:inline">{secondary}</span>
             </p>
@@ -265,7 +268,7 @@ export function TransactionsPage() {
               ["Income", summary.data.incomeMinor, "text-success"],
               ["Expenses", summary.data.expensesMinor, ""],
               [
-                "Net",
+                "Left this month",
                 summary.data.netCashFlowMinor,
                 summary.data.netCashFlowMinor < 0 ? "text-destructive" : "",
               ],

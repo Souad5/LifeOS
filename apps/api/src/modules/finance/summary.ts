@@ -7,8 +7,8 @@ import { num } from "./common";
 import { monthRange } from "./period";
 
 /**
- * Definitions (docs/rules.md): income = Σ income; expenses = Σ expenses − Σ refunds; net cash flow =
- * income − expenses. Transfers and debt payments are never income or expense. Month boundaries are
+ * Definitions (docs/rules.md): income = Σ income; expenses = Σ expenses − Σ refunds + debt repayments paid;
+ * net cash flow = income + borrowed + repayments received − expenses. Transfers and debt payments are never income or expense. Month boundaries are
  * in the user's time zone. `month="all"` sums every month.
  */
 export async function financeSummary(
@@ -53,7 +53,28 @@ export async function financeSummary(
     if (r.type === "INCOME") income += amount;
     else net.set(r.categoryId, (net.get(r.categoryId) ?? 0n) + (r.type === "EXPENSE" ? amount : -amount));
   }
-  const expenses = [...net.values()].reduce((s, v) => s + v, 0n);
+  const categoryExpenses = [...net.values()].reduce((s, v) => s + v, 0n);
+
+  // Repayments move money but are not income or expense. They still change what is left, so they count in net cash flow.
+  // Read from the debt payments themselves, so a repayment with an account is not counted twice.
+  const payments = await db.debtPayment.findMany({
+    where: { userId, ...(allTime ? {} : { paidAt: { gte: start, lt: end } }) },
+    select: { amountMinor: true, debt: { select: { direction: true } } },
+  });
+  let repaid = 0n;
+  let received = 0n;
+  for (const p of payments) {
+    if (p.debt.direction === "OWE") repaid += p.amountMinor;
+    else received += p.amountMinor;
+  }
+  // Borrowed money is cash in, not income: it is never counted as income or expense.
+  const borrowedAgg = await db.transaction.aggregate({
+    where: { userId, deletedAt: null, type: "BORROWED", ...(allTime ? {} : { occurredAt: { gte: start, lt: end } }) },
+    _sum: { amountMinor: true },
+  });
+  const borrowed = borrowedAgg._sum.amountMinor ?? 0n;
+  // Repayments are spending (they leave your money), so they are part of the expense total.
+  const expenses = categoryExpenses + repaid;
 
   // Budgets are set per month, so an all-time view has none.
   const budgets = allTime ? [] : await effectiveBudgets(db, userId, month);
@@ -101,14 +122,17 @@ export async function financeSummary(
     transactionCount,
     incomeMinor: num(income),
     expensesMinor: num(expenses),
-    netCashFlowMinor: num(income - expenses),
+    borrowedMinor: num(borrowed),
+    debtRepaidMinor: num(repaid),
+    debtReceivedMinor: num(received),
+    netCashFlowMinor: num(income + borrowed + received - expenses),
     expensesByCategory: [...net.entries()].map(([categoryId, amount]) => ({
       categoryId,
       amountMinor: num(amount),
     })),
     budgets: lines,
     budgetedMinor: num(budgeted),
-    unbudgetedSpendMinor: num(expenses - budgetedSpent),
+    unbudgetedSpendMinor: num(categoryExpenses - budgetedSpent),
     accounts: accountBalances.map((a) => ({ id: a.id, name: a.name, balanceMinor: num(a.balance) })),
     assetsMinor: num(assets),
     receivablesMinor: num(receivables),

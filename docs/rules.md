@@ -16,7 +16,9 @@
 - **Transfers** = two linked ledger legs (shared `transfer_group_id`); excluded from income/expense/net cash flow; total owned funds unchanged.
 - **Balance** = opening balance + ledger sum, derived, never stored as a mutable counter.
 - **Refund** = a negative expense in the same category (reduces expense totals and budget usage).
-- **Debt repayment** = `debt_payment` row reducing the outstanding amount; it creates a ledger movement only if the user selects an account, and is never income/expense. Overpayment rejected.
+- **Debt repayment** = `debt_payment` row reducing the outstanding amount. It is spending: it counts in the expense total (and so in "Left this month"), whether or not it was paid from an account. It creates a ledger movement only if the user selects an account. Overpayment rejected.
+- **Borrowed money** = `BORROWED` cash-in, created when a debt you owe is recorded with the account it was received into. It is cash, never income. It adds to the account balance and to "Left this month".
+- **Net cash flow** ("Left this month") = income + borrowed + repayments received − expenses, where expenses already include debt repayments paid.
 - **Savings contributions** = explicit records, not income minus expenses.
 - Financial writes run in a DB transaction with an idempotency key.
 

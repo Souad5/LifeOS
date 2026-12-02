@@ -9,7 +9,6 @@ import type {
 import type { Prisma, Transaction, TxType as DbTxType } from "@prisma/client";
 import type { Db, Tx } from "../../lib/db";
 import { AppError, notFound } from "../../lib/errors";
-import { paginate } from "../../lib/page";
 import { findActiveAccount } from "./accounts";
 import { findFinanceCategory } from "./categories";
 import { bad, lowerType, num } from "./common";
@@ -76,7 +75,7 @@ async function findOwned(db: Client, userId: string, id: string): Promise<Transa
   return t;
 }
 
-const SPECIAL = "This entry belongs to a transfer or debt payment. Change it from there.";
+const SPECIAL = "This entry belongs to a transfer or a debt. Change it from there.";
 
 export async function getTransaction(db: Db, userId: string, id: string): Promise<TransactionDto> {
   const t = await findOwned(db, userId, id);
@@ -90,7 +89,7 @@ export async function updateTransaction(
   input: UpdateTransactionInput,
 ): Promise<TransactionDto> {
   const cur = await findOwned(db, userId, id);
-  if (cur.transferGroupId || cur.debtPaymentId) throw new AppError("CONFLICT", SPECIAL);
+  if (cur.transferGroupId || cur.debtPaymentId || cur.debtId) throw new AppError("CONFLICT", SPECIAL);
   if (input.accountId && input.accountId !== cur.accountId)
     await findActiveAccount(db, userId, input.accountId);
   const type = cur.type.toLowerCase() as "income" | "expense" | "refund";
@@ -111,7 +110,7 @@ export async function updateTransaction(
 
 export async function softDeleteTransaction(db: Db, userId: string, id: string) {
   const cur = await findOwned(db, userId, id);
-  if (cur.transferGroupId || cur.debtPaymentId) throw new AppError("CONFLICT", SPECIAL);
+  if (cur.transferGroupId || cur.debtPaymentId || cur.debtId) throw new AppError("CONFLICT", SPECIAL);
   await db.transaction.update({ where: { id }, data: { deletedAt: new Date() } });
 }
 
@@ -131,15 +130,58 @@ async function withCounterparts(db: Client, userId: string, rows: Transaction[])
   });
 }
 
+type Cursor = { at: Date; id: string };
+
+/** Where the cursor row sits in the list (newest first, then id). Looks in ledger rows, then repayments. */
+async function cursorPosition(db: Client, userId: string, id: string): Promise<Cursor> {
+  const row = await db.transaction.findFirst({ where: { id, userId }, select: { id: true, occurredAt: true } });
+  if (row) return { at: row.occurredAt, id: row.id };
+  const pay = await db.debtPayment.findFirst({ where: { id, userId }, select: { id: true, paidAt: true } });
+  if (pay) return { at: pay.paidAt, id: pay.id };
+  throw bad("cursor", "That page is no longer available. Reload the list.");
+}
+
+const afterLedger = (c: Cursor): Prisma.TransactionWhereInput => ({
+  OR: [{ occurredAt: { lt: c.at } }, { occurredAt: c.at, id: { gt: c.id } }],
+});
+const afterDebt = (c: Cursor): Prisma.DebtPaymentWhereInput => ({
+  OR: [{ paidAt: { lt: c.at } }, { paidAt: c.at, id: { gt: c.id } }],
+});
+
+/** A repayment with no account, shown as a list row. It has no account, category or transfer. */
+function debtPaymentDto(p: {
+  id: string;
+  amountMinor: bigint;
+  paidAt: Date;
+  debt: { direction: string; counterparty: string };
+}): TransactionDto {
+  const out = p.debt.direction === "OWE";
+  return {
+    id: p.id,
+    type: out ? "debt_payment_out" : "debt_payment_in",
+    accountId: null,
+    categoryId: null,
+    amountMinor: num(p.amountMinor),
+    occurredAt: p.paidAt.toISOString(),
+    description: `${out ? "Repayment to" : "Repayment from"} ${p.debt.counterparty}`,
+    tags: [],
+    transferGroupId: null,
+    counterAccountId: null,
+  };
+}
+
 export async function listTransactions(db: Db, userId: string, q: ListTransactionsQuery) {
   const type: Prisma.TransactionWhereInput =
     q.type === "transfer"
       ? { type: { in: ["TRANSFER_OUT", "TRANSFER_IN"] } }
       : q.type === "debt_payment"
         ? { type: { in: ["DEBT_PAYMENT_OUT", "DEBT_PAYMENT_IN"] } }
-        : q.type
-          ? { type: q.type.toUpperCase() as DbTxType }
-          : {};
+        : q.type === "expense"
+          // Repayments that left an account are listed with expenses. Totals in summary still exclude them.
+          ? { type: { in: ["EXPENSE", "DEBT_PAYMENT_OUT"] } }
+          : q.type
+            ? { type: q.type.toUpperCase() as DbTxType }
+            : {};
   const where: Prisma.TransactionWhereInput = {
     userId,
     deletedAt: null,
@@ -150,12 +192,41 @@ export async function listTransactions(db: Db, userId: string, q: ListTransactio
       ? { occurredAt: { gte: q.from ? new Date(q.from) : undefined, lte: q.to ? new Date(q.to) : undefined } }
       : {}),
   };
-  const page = await paginate(
-    (p) => db.transaction.findMany({ where, orderBy: [{ occurredAt: "desc" }, { id: "asc" }], ...p }),
-    q.limit,
-    q.cursor,
-  );
-  return { items: await withCounterparts(db, userId, page.items), nextCursor: page.nextCursor };
+  // Repayments with no account have no ledger row, so they are read from the debt payments and merged in.
+  const includeDebt = !q.accountId && !q.categoryId && (!q.type || q.type === "expense" || q.type === "debt_payment");
+  const debtWhere: Prisma.DebtPaymentWhereInput = {
+    userId,
+    accountId: null,
+    debt: q.type === "expense" ? { direction: "OWE" } : {},
+    ...(q.from || q.to
+      ? { paidAt: { gte: q.from ? new Date(q.from) : undefined, lte: q.to ? new Date(q.to) : undefined } }
+      : {}),
+  };
+
+  const cursor = q.cursor ? await cursorPosition(db, userId, q.cursor) : undefined;
+  const take = q.limit + 1;
+  const [ledger, debts] = await Promise.all([
+    db.transaction.findMany({
+      where: { AND: [where, cursor ? afterLedger(cursor) : {}] },
+      orderBy: [{ occurredAt: "desc" }, { id: "asc" }],
+      take,
+    }),
+    includeDebt
+      ? db.debtPayment.findMany({
+          where: { AND: [debtWhere, cursor ? afterDebt(cursor) : {}] },
+          include: { debt: { select: { direction: true, counterparty: true } } },
+          orderBy: [{ paidAt: "desc" }, { id: "asc" }],
+          take,
+        })
+      : Promise.resolve([]),
+  ]);
+
+  const merged = [
+    ...(await withCounterparts(db, userId, ledger)),
+    ...debts.map(debtPaymentDto),
+  ].sort((a, b) => (a.occurredAt === b.occurredAt ? (a.id < b.id ? -1 : a.id > b.id ? 1 : 0) : a.occurredAt < b.occurredAt ? 1 : -1));
+  const items = merged.slice(0, q.limit);
+  return { items, nextCursor: merged.length > q.limit ? items[items.length - 1]!.id : null };
 }
 
 // ---- transfers --------------------------------------------------------------------------

@@ -46,8 +46,13 @@ export async function listDebts(db: Db, userId: string): Promise<DebtDto[]> {
   return rows.map(toDebtDto);
 }
 
-export async function createDebt(db: Db, userId: string, input: CreateDebtInput): Promise<DebtDto> {
-  const d = await db.debt.create({
+/**
+ * Records a debt. If the money you borrowed was received into an account, it also adds a BORROWED cash-in
+ * to that account. Borrowed money is not income.
+ */
+export async function createDebt(tx: Tx, userId: string, input: CreateDebtInput): Promise<DebtDto> {
+  if (input.accountId) await findActiveAccount(tx, userId, input.accountId);
+  const d = await tx.debt.create({
     data: {
       userId,
       direction: input.direction.toUpperCase() as never,
@@ -58,6 +63,19 @@ export async function createDebt(db: Db, userId: string, input: CreateDebtInput)
     },
     include,
   });
+  if (input.accountId) {
+    await tx.transaction.create({
+      data: {
+        userId,
+        accountId: input.accountId,
+        type: "BORROWED",
+        amountMinor: BigInt(input.originalAmountMinor),
+        occurredAt: new Date(input.receivedAt ?? Date.now()),
+        description: `Borrowed from ${input.counterparty}`,
+        debtId: d.id,
+      },
+    });
+  }
   return toDebtDto(d);
 }
 

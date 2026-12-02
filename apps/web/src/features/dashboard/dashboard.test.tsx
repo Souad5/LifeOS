@@ -65,7 +65,7 @@ const money = (over: Partial<FinanceSummaryDto> = {}): FinanceSummaryDto => ({
   transactionCount: 0,
   incomeMinor: 0,
   expensesMinor: 0,
-  netCashFlowMinor: 0,
+  netCashFlowMinor: 0, borrowedMinor: 0, debtRepaidMinor: 0, debtReceivedMinor: 0,
   expensesByCategory: [],
   budgets: [],
   budgetedMinor: 0,
@@ -171,7 +171,7 @@ describe("DashboardPage", () => {
         transactionCount: 3,
         incomeMinor: 5000000,
         expensesMinor: 130000,
-        netCashFlowMinor: 4870000,
+        netCashFlowMinor: 4870000, borrowedMinor: 0, debtRepaidMinor: 0, debtReceivedMinor: 0,
         budgets: [
           {
             categoryId: "c1",

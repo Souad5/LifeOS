@@ -449,6 +449,7 @@ enum TxType {
   TRANSFER_IN
   DEBT_PAYMENT_OUT
   DEBT_PAYMENT_IN
+  BORROWED
 }
 
 enum DebtDirection {
@@ -511,6 +512,8 @@ model Transaction {
   tags            String[]
   transferGroupId String?   @map("transfer_group_id") @db.Uuid
   debtPaymentId   String?   @unique @map("debt_payment_id") @db.Uuid
+  /// Set on a BORROWED row: the money received when a debt was recorded.
+  debtId          String?   @map("debt_id") @db.Uuid
   deletedAt       DateTime? @map("deleted_at") @db.Timestamptz
   createdAt       DateTime  @default(now()) @map("created_at") @db.Timestamptz
   updatedAt       DateTime  @updatedAt @map("updated_at") @db.Timestamptz
@@ -519,6 +522,7 @@ model Transaction {
   account     Account          @relation(fields: [accountId], references: [id], onDelete: Restrict)
   category    FinanceCategory? @relation(fields: [categoryId], references: [id], onDelete: Restrict)
   debtPayment DebtPayment?     @relation(fields: [debtPaymentId], references: [id], onDelete: Cascade)
+  debt        Debt?            @relation(fields: [debtId], references: [id], onDelete: Restrict)
 
   @@index([userId, occurredAt])
   @@index([accountId, deletedAt])
@@ -582,8 +586,9 @@ model Debt {
   createdAt           DateTime      @default(now()) @map("created_at") @db.Timestamptz
   updatedAt           DateTime      @updatedAt @map("updated_at") @db.Timestamptz
 
-  user     User          @relation(fields: [userId], references: [id], onDelete: Cascade)
-  payments DebtPayment[]
+  user         User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  payments     DebtPayment[]
+  borrowedInto Transaction[]
 
   @@index([userId, deletedAt])
   @@map("debts")

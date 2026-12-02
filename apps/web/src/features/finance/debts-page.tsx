@@ -4,10 +4,12 @@ import { Plus, Trash2, Undo2, HandCoins } from "lucide-react";
 import { useRef, useState } from "react";
 import { toast } from "sonner";
 import { EmptyState, ErrorState, PageActions } from "@/components/shared/page";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { RowMenu } from "@/components/shared/row-menu";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Alert } from "@/components/ui/feedback";
+import { Progress } from "@/components/ui/progress";
 import { Field, Input } from "@/components/ui/field";
 import { SelectField } from "@/components/ui/select-field";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -29,6 +31,8 @@ import { nowLocal, toIsoLocal, useAccounts, useMoneyField } from "./shared";
 function DebtForm({ onSaved, onClose }: { onSaved: () => void; onClose: () => void }) {
   const qc = useQueryClient();
   const amount = useMoneyField();
+  const accounts = useAccounts();
+  const [accountId, setAccountId] = useState("none");
   const [direction, setDirection] = useState<"owe" | "owed">("owe");
   const [who, setWho] = useState("");
   const [due, setDue] = useState("");
@@ -43,6 +47,8 @@ function DebtForm({ onSaved, onClose }: { onSaved: () => void; onClose: () => vo
         originalAmountMinor,
         dueDate: due || null,
         note: note.trim() || null,
+        // Only money you borrow can be received into an account.
+        accountId: direction === "owe" && accountId !== "none" ? accountId : null,
       }),
     onSuccess: () => {
       void qc.invalidateQueries({ queryKey: ["finance"] });
@@ -91,6 +97,24 @@ function DebtForm({ onSaved, onClose }: { onSaved: () => void; onClose: () => vo
         )}
       </Field>
       {amount.field}
+      {direction === "owe" && (
+        <Field
+          label="Money received into an account (optional)"
+          hint="Adds the amount to that account as borrowed money. It is not income."
+        >
+          {(p) => (
+            <SelectField
+              {...p}
+              value={accountId}
+              onValueChange={setAccountId}
+              options={[
+                { value: "none", label: "Don't add it to any account" },
+                ...(accounts.data ?? []).map((a) => ({ value: a.id, label: a.name })),
+              ]}
+            />
+          )}
+        </Field>
+      )}
       <Field label="Due date (optional)" error={errors.dueDate}>
         {(p) => <Input {...p} type="date" value={due} onChange={(e) => setDue(e.target.value)} />}
       </Field>
@@ -170,7 +194,7 @@ function PaymentForm({
       <Field
         label="Account (optional)"
         error={errors.accountId}
-        hint="Pick an account to also move that money. A repayment is never income or an expense."
+        hint="Pick an account to also move that money. A repayment you make counts as spending."
       >
         {(p) => (
           <SelectField
@@ -196,6 +220,170 @@ function PaymentForm({
         </Button>
       </div>
     </form>
+  );
+}
+
+type Handlers = {
+  onPay: (d: DebtDto) => void;
+  onCancel: (d: DebtDto) => void;
+  onDelete: (d: DebtDto) => void;
+  onUnpay: (d: DebtDto, paymentId: string) => void;
+};
+
+function Stat({ label, value, tone = "" }: { label: string; value: string; tone?: string }) {
+  return (
+    <div className="panel px-4 py-3">
+      <p className="text-xs text-muted-foreground">{label}</p>
+      <p className={`mt-0.5 text-lg font-semibold tabular-nums ${tone}`}>{value}</p>
+    </div>
+  );
+}
+
+function DebtCard({ d, today, h }: { d: DebtDto; today: string; h: Handlers }) {
+  const overdue = isDebtOverdue(d, today);
+  const pct = d.originalAmountMinor > 0 ? Math.round((d.paidMinor / d.originalAmountMinor) * 100) : 0;
+  const status = d.status === "open" ? (overdue ? "Overdue" : "Open") : d.status === "settled" ? "Settled" : "Cancelled";
+  return (
+    <li className="py-4">
+      <div className="flex items-start justify-between gap-3">
+        <div className="min-w-0">
+          <div className="flex flex-wrap items-center gap-2">
+            <p className="truncate font-medium">{d.counterparty}</p>
+            <Badge variant={overdue ? "destructive" : d.status === "open" ? "outline" : "secondary"}>{status}</Badge>
+          </div>
+          <p className="mt-0.5 flex flex-wrap items-center gap-x-1.5 text-xs text-muted-foreground">
+            <span>{d.direction === "owe" ? "You owe" : "Owes you"}</span>
+            {d.dueDate && (
+              <span className={overdue ? "font-medium text-destructive" : ""}>
+                · {overdue ? "overdue since" : "due"} {prettyDate(d.dueDate)}
+              </span>
+            )}
+            {d.note && <span className="truncate">· {d.note}</span>}
+          </p>
+        </div>
+        <div className="shrink-0 text-right">
+          <p className="font-semibold tabular-nums">{formatMoney(d.outstandingMinor)} outstanding</p>
+          <p className="text-xs text-muted-foreground tabular-nums">of {formatMoney(d.originalAmountMinor)}</p>
+        </div>
+      </div>
+
+      <Progress className="mt-3" value={pct} aria-label={`${d.counterparty}: ${pct}% repaid`} />
+      <p className="mt-1.5 text-xs tabular-nums text-muted-foreground">
+        {formatMoney(d.paidMinor)} paid · {pct}%
+      </p>
+
+      <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
+        {d.status === "open" ? (
+          <Button size="sm" aria-label={`Record payment for ${d.counterparty}`} onClick={() => h.onPay(d)}>
+            Record payment
+          </Button>
+        ) : (
+          <span />
+        )}
+        <RowMenu
+          label={d.counterparty}
+          actions={[
+            ...(d.status === "settled"
+              ? []
+              : [
+                  {
+                    label: d.status === "cancelled" ? "Reopen" : "Cancel debt",
+                    icon: Undo2,
+                    onSelect: () => h.onCancel(d),
+                  },
+                ]),
+            {
+              label: "Delete",
+              icon: Trash2,
+              destructive: true,
+              separated: d.status !== "settled",
+              onSelect: () => h.onDelete(d),
+            },
+          ]}
+        />
+      </div>
+
+      {d.payments.length > 0 && (
+        <details className="group mt-3 rounded-lg border">
+          <summary className="flex cursor-pointer list-none items-center justify-between px-3 py-2 text-xs font-medium text-muted-foreground hover:text-foreground">
+            <span>
+              {d.payments.length} {d.payments.length === 1 ? "payment" : "payments"}
+            </span>
+            <span aria-hidden className="transition-transform group-open:rotate-180">
+              ▾
+            </span>
+          </summary>
+          <ul className="divide-y border-t text-sm">
+            {d.payments.map((p) => (
+              <li key={p.id} className="flex items-center justify-between gap-2 px-3 py-1.5">
+                <span className="tabular-nums">
+                  {formatMoney(p.amountMinor)}{" "}
+                  <span className="text-xs text-muted-foreground">
+                    · {new Date(p.paidAt).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" })}
+                  </span>
+                </span>
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  aria-label={`Remove payment of ${formatMoney(p.amountMinor)}`}
+                  onClick={() => h.onUnpay(d, p.id)}
+                >
+                  <Undo2 aria-hidden />
+                </Button>
+              </li>
+            ))}
+          </ul>
+        </details>
+      )}
+    </li>
+  );
+}
+
+function DebtGroup({
+  title,
+  debts,
+  today,
+  h,
+  empty,
+}: {
+  title: string;
+  debts: DebtDto[];
+  today: string;
+  h: Handlers;
+  empty: string;
+}) {
+  const open = debts.filter((d) => d.status === "open");
+  const closed = debts.filter((d) => d.status !== "open");
+  const total = open.reduce((s, d) => s + d.outstandingMinor, 0);
+  return (
+    <section aria-label={title} className="panel px-4 sm:px-5">
+      <div className="flex items-baseline justify-between gap-3 border-b py-3">
+        <h2 className="text-sm font-semibold">{title}</h2>
+        <p className="text-sm tabular-nums text-muted-foreground">
+          {open.length > 0 ? `${formatMoney(total)} outstanding` : ""}
+        </p>
+      </div>
+      {open.length === 0 && <p className="py-6 text-center text-sm text-muted-foreground">{empty}</p>}
+      {open.length > 0 && (
+        <ul className="divide-y">
+          {open.map((d) => (
+            <DebtCard key={d.id} d={d} today={today} h={h} />
+          ))}
+        </ul>
+      )}
+      {closed.length > 0 && (
+        <details className="group border-t py-2">
+          <summary className="cursor-pointer list-none py-1.5 text-xs font-medium text-muted-foreground hover:text-foreground">
+            Settled or cancelled ({closed.length})
+          </summary>
+          <ul className="divide-y">
+            {closed.map((d) => (
+              <DebtCard key={d.id} d={d} today={today} h={h} />
+            ))}
+          </ul>
+        </details>
+      )}
+    </section>
   );
 }
 
@@ -228,6 +416,20 @@ export function DebtsPage() {
     onError: fail,
   });
 
+  const handlers: Handlers = {
+    onPay: setPaying,
+    onCancel: (d) => cancel.mutate(d),
+    onDelete: setDeleting,
+    onUnpay: (d, pid) => unpay.mutate({ id: d.id, pid }),
+  };
+
+  const data = q.data ?? [];
+  const openOwe = data.filter((d) => d.direction === "owe" && d.status === "open");
+  const openOwed = data.filter((d) => d.direction === "owed" && d.status === "open");
+  const totalOwe = openOwe.reduce((s, d) => s + d.outstandingMinor, 0);
+  const totalOwed = openOwed.reduce((s, d) => s + d.outstandingMinor, 0);
+  const overdueCount = data.filter((d) => isDebtOverdue(d, today)).length;
+
   return (
     <div className="space-y-4">
       <PageActions>
@@ -245,94 +447,34 @@ export function DebtsPage() {
         />
       )}
       {q.data && q.data.length > 0 && (
-        <ul className="panel divide-y px-4">
-          {q.data.map((d) => (
-            <li key={d.id} className="py-4">
-              <div className="flex flex-wrap items-start justify-between gap-2">
-                <div>
-                  <p className="font-medium">{d.counterparty}</p>
-                  <div className="mt-1 flex flex-wrap items-center gap-1.5">
-                    <span className="font-medium text-foreground">
-                      {d.direction === "owe" ? "You owe" : "Owes you"}
-                    </span>
-                    <span className="capitalize">{d.status}</span>
-                    {d.dueDate && (
-                      <span
-                        className={
-                          isDebtOverdue(d, today)
-                            ? "text-xs font-medium text-destructive"
-                            : "text-xs text-muted-foreground"
-                        }
-                      >
-                        {isDebtOverdue(d, today) ? "overdue since" : "due"} {prettyDate(d.dueDate)}
-                      </span>
-                    )}
-                  </div>
-                </div>
-                <div className="text-right">
-                  <p className="font-semibold">{formatMoney(d.outstandingMinor)} outstanding</p>
-                  <p className="text-xs text-muted-foreground">
-                    {formatMoney(d.paidMinor)} paid of {formatMoney(d.originalAmountMinor)}
-                  </p>
-                </div>
-              </div>
-              {d.payments.length > 0 && (
-                <ul className="mt-3 divide-y rounded-lg border text-sm">
-                  {d.payments.map((p) => (
-                    <li key={p.id} className="flex items-center justify-between gap-2 px-3 py-1.5">
-                      <span>
-                        {formatMoney(p.amountMinor)}{" "}
-                        <span className="text-xs text-muted-foreground">
-                          on {new Date(p.paidAt).toLocaleDateString()}
-                        </span>
-                      </span>
-                      <Button
-                        variant="ghost"
-                        size="icon"
-                        aria-label={`Remove payment of ${formatMoney(p.amountMinor)}`}
-                        onClick={() => unpay.mutate({ id: d.id, pid: p.id })}
-                      >
-                        <Undo2 aria-hidden />
-                      </Button>
-                    </li>
-                  ))}
-                </ul>
-              )}
-              <div className="mt-3 flex flex-wrap gap-2">
-                {d.status === "open" && (
-                  <Button
-                    size="sm"
-                    aria-label={`Record payment for ${d.counterparty}`}
-                    onClick={() => setPaying(d)}
-                  >
-                    Record payment
-                  </Button>
-                )}
-                <RowMenu
-                  label={d.counterparty}
-                  actions={[
-                    ...(d.status === "settled"
-                      ? []
-                      : [
-                          {
-                            label: d.status === "cancelled" ? "Reopen" : "Cancel debt",
-                            icon: Undo2,
-                            onSelect: () => cancel.mutate(d),
-                          },
-                        ]),
-                    {
-                      label: "Delete",
-                      icon: Trash2,
-                      destructive: true,
-                      separated: d.status !== "settled",
-                      onSelect: () => setDeleting(d),
-                    },
-                  ]}
-                />
-              </div>
-            </li>
-          ))}
-        </ul>
+        <>
+          <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+            <Stat label="Total you owe" value={formatMoney(totalOwe)} />
+            <Stat label="Total owed to you" value={formatMoney(totalOwed)} />
+            <Stat
+              label="Net position"
+              value={formatMoney(totalOwed - totalOwe)}
+              tone={totalOwed - totalOwe < 0 ? "text-destructive" : ""}
+            />
+            <Stat label="Overdue" value={String(overdueCount)} tone={overdueCount > 0 ? "text-destructive" : ""} />
+          </div>
+          <div className="grid gap-4 lg:grid-cols-2">
+            <DebtGroup
+              title="You owe"
+              debts={data.filter((d) => d.direction === "owe")}
+              today={today}
+              h={handlers}
+              empty="You don't owe anyone right now."
+            />
+            <DebtGroup
+              title="Owed to you"
+              debts={data.filter((d) => d.direction === "owed")}
+              today={today}
+              h={handlers}
+              empty="Nobody owes you right now."
+            />
+          </div>
+        </>
       )}
 
       <Dialog open={creating} onOpenChange={setCreating}>

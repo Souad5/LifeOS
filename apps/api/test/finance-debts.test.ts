@@ -45,7 +45,7 @@ describe("debts and receivables", () => {
     expect(await get(u, d.id)).toMatchObject({ paidMinor: 30000, outstandingMinor: 70000, status: "open" });
   });
 
-  it("a repayment without an account creates no ledger entry; with an account it moves cash but is never income/expense", async () => {
+  it("a repayment without an account creates no ledger entry; with an account it moves cash; repayments I make are expenses, repayments to me are not income", async () => {
     const u = await makeUser();
     const a = await acct(u, "Cash", 100000);
     const owe = await debt(u, { direction: "owe" });
@@ -59,7 +59,8 @@ describe("debts and receivables", () => {
     const types = (await db.transaction.findMany({ orderBy: { createdAt: "asc" } })).map((t) => t.type);
     expect(types).toEqual(["DEBT_PAYMENT_OUT", "DEBT_PAYMENT_IN"]);
     const s = (await as(app, u).get("/api/v1/finance/summary?month=2026-11")).body.data;
-    expect(s).toMatchObject({ incomeMinor: 0, expensesMinor: 0 });
+    // both repayments I made (10000 + 20000) are spending; the one paid to me is not income
+    expect(s).toMatchObject({ incomeMinor: 0, expensesMinor: 30000, debtRepaidMinor: 30000, debtReceivedMinor: 5000 });
   });
 
   it("rejects overpayment and writes nothing", async () => {

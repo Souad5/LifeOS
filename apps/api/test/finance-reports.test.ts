@@ -48,7 +48,7 @@ describe("summary: income, expenses, net cash flow", () => {
     expect(s.period).toMatchObject({ timezone: "Asia/Dhaka" });
   });
 
-  it("transfers and debt payments never count as income or expense, and don't change net worth", async () => {
+  it("transfers never count as income or expense; repayments are expenses; net worth is unchanged", async () => {
     const u = await makeUser();
     const a = await acct(u, "A", 100000);
     const b = await acct(u, "B", 0);
@@ -65,7 +65,8 @@ describe("summary: income, expenses, net cash flow", () => {
       .post(`/api/v1/finance/debts/${debt.id}/payments`)
       .send({ amountMinor: 20000, paidAt: NOV, accountId: a.id });
     const s = await summary(u);
-    expect(s).toMatchObject({ incomeMinor: 0, expensesMinor: 0, netCashFlowMinor: 0, transactionCount: 0 });
+    // the repayment is spending (20000); the transfer is neutral
+    expect(s).toMatchObject({ incomeMinor: 0, expensesMinor: 20000, debtRepaidMinor: 20000, netCashFlowMinor: -20000, transactionCount: 0 });
     // transfer is neutral; the debt payment lowered cash AND the liability by the same 20000
     expect(s.netWorthMinor).toBe(before);
   });

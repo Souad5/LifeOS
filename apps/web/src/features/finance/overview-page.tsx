@@ -127,23 +127,47 @@ export function OverviewPage() {
               {allTime ? "No transactions recorded yet" : "No transactions recorded this month"}
             </p>
           ) : (
-            <dl className="panel grid divide-y px-4 sm:grid-cols-3 sm:divide-x sm:divide-y-0">
-              {[
-                ["Income", q.data.incomeMinor],
-                ["Expenses", q.data.expensesMinor],
-                ["Net cash flow", q.data.netCashFlowMinor],
-              ].map(([label, v], i) => (
-                <div
-                  key={label as string}
-                  className={`flex items-baseline justify-between gap-3 py-3 sm:block ${i === 0 ? "sm:pr-4" : "sm:px-4"}`}
-                >
-                  <dt className="text-xs text-muted-foreground">{label}</dt>
-                  <dd className="text-lg font-semibold tabular-nums sm:mt-0.5 sm:text-xl">
-                    {formatMoney(v as number)}
+            <section aria-label="Money flow" className="panel p-4 sm:p-5">
+              <h2 className="mb-3 text-sm font-semibold">Where the money went</h2>
+              <dl className="divide-y text-sm">
+                {[
+                  { label: "Salary and other income", v: q.data.incomeMinor, sign: "+", note: "" },
+                  { label: "Borrowed", v: q.data.borrowedMinor, sign: "+", note: "Cash in from loans, not income" },
+                  { label: "Repaid to you", v: q.data.debtReceivedMinor, sign: "+", note: "" },
+                  {
+                    label: "Spending",
+                    v: q.data.expensesMinor,
+                    sign: "−",
+                    note: `Purchases and debt repayments (repayments ${formatMoney(q.data.debtRepaidMinor)})`,
+                  },
+                ]
+                  .filter((r) => r.v !== 0 || r.label.startsWith("Salary") || r.label === "Spending")
+                  .map((r) => (
+                    <div key={r.label} className="flex items-baseline justify-between gap-3 py-2">
+                      <dt className="text-muted-foreground">
+                        {r.label}
+                        {r.note && <span className="block text-xs">{r.note}</span>}
+                      </dt>
+                      <dd className="flex gap-1.5 tabular-nums">
+                        <span aria-hidden>{r.sign}</span>
+                        <span>{formatMoney(r.v)}</span>
+                      </dd>
+                    </div>
+                  ))}
+                <div className="flex items-baseline justify-between gap-3 py-2.5">
+                  <dt className="font-semibold">Left this month</dt>
+                  <dd
+                    className={`text-lg font-semibold tabular-nums ${q.data.netCashFlowMinor < 0 ? "text-destructive" : ""}`}
+                  >
+                    {formatMoney(q.data.netCashFlowMinor)}
                   </dd>
                 </div>
-              ))}
-            </dl>
+              </dl>
+              <p className="mt-2 text-xs text-muted-foreground">
+                Balances: money left in your accounts is shown under Net worth. Repayments count here because they reduce
+                what you have.
+              </p>
+            </section>
           )}
           {q.data.transactionCount > 0 && q.data.incomeMinor === 0 && (
             <p className="rounded-lg bg-muted/50 p-3 text-sm text-muted-foreground">

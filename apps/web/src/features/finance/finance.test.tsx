@@ -56,7 +56,7 @@ const summary = (over: Partial<FinanceSummaryDto> = {}): FinanceSummaryDto => ({
   transactionCount: 4,
   incomeMinor: 5000000,
   expensesMinor: 130000,
-  netCashFlowMinor: 4870000,
+  netCashFlowMinor: 4870000, borrowedMinor: 0, debtRepaidMinor: 0, debtReceivedMinor: 0,
   expensesByCategory: [{ categoryId: FOOD.id, amountMinor: 100000 }],
   budgets: [],
   budgetedMinor: 0,
@@ -108,7 +108,7 @@ describe("OverviewPage: monthly or all time", () => {
           summary({
             incomeMinor: 100000,
             expensesMinor: 50000,
-            netCashFlowMinor: 50000,
+            netCashFlowMinor: 50000, borrowedMinor: 0, debtRepaidMinor: 0, debtReceivedMinor: 0,
             transactionCount: 3,
           }),
         ),
@@ -140,7 +140,7 @@ describe("OverviewPage", () => {
     route({
       "/finance/summary": () =>
         json(
-          summary({ incomeMinor: 0, expensesMinor: 104800, netCashFlowMinor: -104800, transactionCount: 3 }),
+          summary({ incomeMinor: 0, expensesMinor: 104800, netCashFlowMinor: -104800, borrowedMinor: 0, debtRepaidMinor: 0, debtReceivedMinor: 0, transactionCount: 3 }),
         ),
     });
     wrap(<OverviewPage />);
@@ -156,7 +156,7 @@ describe("OverviewPage", () => {
             transactionCount: 0,
             incomeMinor: 0,
             expensesMinor: 0,
-            netCashFlowMinor: 0,
+            netCashFlowMinor: 0, borrowedMinor: 0, debtRepaidMinor: 0, debtReceivedMinor: 0,
             expensesByCategory: [],
             unbudgetedSpendMinor: 0,
           }),

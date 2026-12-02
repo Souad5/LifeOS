@@ -8,7 +8,14 @@ export const TX_INPUT_TYPES = ["income", "expense", "refund"] as const;
 export type AccountType = (typeof ACCOUNT_TYPES)[number];
 export type TxInputType = (typeof TX_INPUT_TYPES)[number];
 export type TxType =
-  "income" | "expense" | "refund" | "transfer_out" | "transfer_in" | "debt_payment_out" | "debt_payment_in";
+  | "income"
+  | "expense"
+  | "refund"
+  | "transfer_out"
+  | "transfer_in"
+  | "debt_payment_out"
+  | "debt_payment_in"
+  | "borrowed";
 
 const uuid = z.string().uuid();
 const isoInstant = z.string().datetime();
@@ -91,7 +98,7 @@ export const listTransactionsQuerySchema = z.object({
   to: isoInstant.optional(),
   accountId: uuid.optional(),
   categoryId: uuid.optional(),
-  type: z.enum(["income", "expense", "refund", "transfer", "debt_payment"]).optional(),
+  type: z.enum(["income", "expense", "refund", "transfer", "debt_payment", "borrowed"]).optional(),
 });
 export type ListTransactionsQuery = z.infer<typeof listTransactionsQuerySchema>;
 
@@ -116,13 +123,21 @@ export const removeBudgetQuerySchema = budgetQuerySchema.extend({
 export const summaryQuerySchema = z.object({ month: month.or(z.literal("all")).optional() });
 
 // ---- debts ---------------------------------------------------------------------------
-export const createDebtSchema = z.object({
-  direction: z.enum(["owe", "owed"]),
-  counterparty: name,
-  originalAmountMinor: amountMinor,
-  dueDate: isoDate.nullable().optional(),
-  note: text(1000).nullable().optional(),
-});
+export const createDebtSchema = z
+  .object({
+    direction: z.enum(["owe", "owed"]),
+    counterparty: name,
+    originalAmountMinor: amountMinor,
+    dueDate: isoDate.nullable().optional(),
+    note: text(1000).nullable().optional(),
+    /** "I owe": the money was received into this account. Creates a borrowed cash-in (not income). */
+    accountId: uuid.nullable().optional(),
+    receivedAt: isoInstant.optional(),
+  })
+  .refine((v) => !v.accountId || v.direction === "owe", {
+    message: "Only money you borrow can be received into an account",
+    path: ["accountId"],
+  });
 export const updateDebtSchema = z
   .object({
     counterparty: name.optional(),
@@ -178,7 +193,8 @@ export interface FinanceCategoryDto {
 export interface TransactionDto {
   id: string;
   type: TxType;
-  accountId: string;
+  /** Null for a repayment that was not paid from an account. */
+  accountId: string | null;
   categoryId: string | null;
   amountMinor: number;
   occurredAt: string;
@@ -239,6 +255,13 @@ export interface FinanceSummaryDto {
   transactionCount: number;
   incomeMinor: number;
   expensesMinor: number;
+  /** Money received from loans in the month. Cash in, never income. */
+  borrowedMinor: number;
+  /** Repayments of debts I owe that were paid in the month. Already included in expensesMinor. */
+  debtRepaidMinor: number;
+  /** Repayments of money owed to me that came in during the month (money in). */
+  debtReceivedMinor: number;
+  /** Income + borrowed + repayments received − expenses: what is left of the month's money. */
   netCashFlowMinor: number;
   expensesByCategory: { categoryId: string | null; amountMinor: number }[];
   budgets: BudgetLineDto[];

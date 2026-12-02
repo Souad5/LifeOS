@@ -60,7 +60,7 @@ export function TransactionForm({
   const amount = useMoneyField({ initial: edit ? (edit.amountMinor / 100).toFixed(2) : "", autoFocus: true });
   const [kind, setKind] = useState<Kind>((edit?.type as Kind) ?? "expense");
   const [accountId, setAccountId] = useState(() => {
-    if (edit) return edit.accountId;
+    if (edit) return edit.accountId ?? "";
     const last = readLastAccount();
     if (accounts.some((a) => a.id === last)) return last;
     return accounts.length === 1 ? accounts[0]!.id : "";

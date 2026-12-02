@@ -244,9 +244,10 @@ export function financeRoutes(ctx: AppContext) {
   );
   router.post(
     "/debts",
-    asyncHandler(async (req, res) =>
-      ok(res, await createDebt(db, uid(req), parseWith(createDebtSchema, req.body)), 201),
-    ),
+    asyncHandler(async (req, res) => {
+      const input = parseWith(createDebtSchema, req.body);
+      ok(res, await db.$transaction((tx) => createDebt(tx, uid(req), input)), 201);
+    }),
   );
   router.patch(
     "/debts/:id",

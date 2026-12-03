@@ -45,7 +45,7 @@ export function ProjectsPage() {
       <Card className="mb-6">
         <CardContent>
           <form
-            className="flex flex-wrap items-end gap-3"
+            className="flex flex-wrap items-start gap-3"
             onSubmit={(e) => {
               e.preventDefault();
               if (!name.trim()) return setError("Required");
@@ -59,12 +59,15 @@ export function ProjectsPage() {
                   {...p}
                   placeholder="e.g. Website redesign"
                   value={name}
-                  onChange={(e) => setName(e.target.value)}
+                  onChange={(e) => {
+                    setName(e.target.value);
+                    setError(undefined);
+                  }}
                   maxLength={200}
                 />
               )}
             </Field>
-            <Button variant="raised" type="submit" loading={add.isPending}>
+            <Button variant="raised" type="submit" loading={add.isPending} className="sm:mt-5">
               <Plus className="size-4" aria-hidden /> Add project
             </Button>
           </form>
